@@ -548,6 +548,12 @@ export const notify = (html, opts = {}) => {
 // diagnostic recorder, which keeps them transient so they never nag (#158).
 export const NETWORK_ERROR_RE = /ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK_CHANGED|ERR_CONNECTION_RESET|ERR_TIMED_OUT/i;
 export const isNetworkErrorMessage = msg => NETWORK_ERROR_RE.test(String(msg || ''));
+// A failed apprise delivery (the CLI exited non-zero). Almost always the
+// user's own notification setup (target URL, token, self-hosted apprise-api
+// down), not a claimer bug, so the panel lists it without the
+// report-to-GitHub banner (#194-#196). The failure itself is still
+// recorded in the notifications journal (Alerts tab).
+export const isNotifyDeliveryErrorMessage = msg => /^Command failed: apprise\b/.test(String(msg || ''));
 
 export const escapeHtml = unsafe => unsafe.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&#039;');
 
