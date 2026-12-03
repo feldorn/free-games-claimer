@@ -2,7 +2,8 @@
 // services.joybuy.active === true (Settings → Per-service → Joybuy).
 // If you run it standalone on the CLI, it always executes; the activation
 // gate lives in src/panel/panel.js.
-import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, log, notify } from '#src/util.js';
+import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, log, notify, resolve, filenamify } from '#src/util.js';
+import { mkdirSync } from 'node:fs';
 import { launchContext } from '#src/browser.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
@@ -444,6 +445,38 @@ if (isDirectRun) {
     }
   };
 
+  let failureScreenshot = null;
+  const dumpUnknownState = async ({ checkInState, parsed, isBtnVisible, currentBtnText, hasCheckedContent }) => {
+    try {
+      const dir = resolve(cfg.dir.screenshots, 'joybuy');
+      if (dir) {
+        mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, `state-unknown_${filenamify(datetime())}.png`);
+        await page.screenshot({ path: file, fullPage: true, timeout: 15000 });
+        failureScreenshot = file;
+        log.info(`Screenshot: ${file}`);
+      }
+    } catch (e) {
+      log.info(`Screenshot failed: ${String(e?.message || e).split('\n')[0]}`);
+    }
+    let host = '';
+    try { host = new URL(page.url()).host; } catch {}
+    log.info(`Page: ${host || 'unknown'}, title "${(await page.title().catch(() => '')).slice(0, 80)}"`);
+    log.info(`State: checkInState=${checkInState ?? 'none'} (SSR ${parsed?.checkInState ?? 'none'}), buttonText="${(parsed?.buttonText || '').slice(0, 80)}", button visible=${isBtnVisible} "${String(currentBtnText || '').slice(0, 80)}", checked marker=${hasCheckedContent}`);
+    const buttons = await page.evaluate(() => Array.from(document.querySelectorAll('button, [role=button]'))
+      .filter(b => b.offsetParent !== null)
+      .map(b => (b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 12)).catch(() => []);
+    log.info(`Visible buttons (${buttons.length}): ${buttons.map(t => `"${t}"`).join(', ') || 'none'}`);
+    const checkinClasses = await page.evaluate(() => Array.from(new Set(
+      Array.from(document.querySelectorAll('[class*="heck"]'))
+        .flatMap(el => String(el.className || '').split(/\s+/))
+        .filter(c => /check/i.test(c))
+    )).slice(0, 15)).catch(() => []);
+    log.info(`Check-in classes: ${checkinClasses.join(' ') || 'none'}`);
+  };
+
   const coins = async () => {
     log.info('Collecting JoyPoints...');
     await dismissModals(page);
@@ -560,6 +593,11 @@ if (isDirectRun) {
       }
       log.ok('Joybuy daily check-in confirmed!');
     } else {
+      // Log what the page actually showed BEFORE throwing, so the panel's
+      // diagnostic capture (25 lines of pre-context) carries it into the
+      // GitHub report, and keep a screenshot for the failure notification.
+      // The detection above was built against joybuy.fr only (#192/#193).
+      await dumpUnknownState({ checkInState, parsed, isBtnVisible, currentBtnText, hasCheckedContent });
       throw new Error('Joybuy check-in state could not be determined: neither claimable button nor signed state found');
     }
 
@@ -690,7 +728,7 @@ if (isDirectRun) {
     process.exitCode ||= 1;
     log.exception(error);
     const msg = error && error.message ? error.message.split('\n')[0] : String(error);
-    await notify(`Joybuy failed: ${msg}`, { kind: 'error' }).catch(() => {});
+    await notify(`Joybuy failed: ${msg}`, { kind: 'error', ...(failureScreenshot ? { screenshot: failureScreenshot } : {}) }).catch(() => {});
   }
 
   await recordRun();
