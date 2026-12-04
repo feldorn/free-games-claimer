@@ -1,7 +1,7 @@
 // Joybuy unit tests for parsing, API extraction and window calculations
 // Run with: node test/joybuy.js
 import assert from 'node:assert/strict';
-import { parseJoybuyHtml, extractFromApiJson, calcEuroEquivalent, calcEarnedPoints } from '../src/platforms/joybuy.js';
+import { parseJoybuyHtml, extractFromApiJson, calcEuroEquivalent, calcEarnedPoints, CHECKIN_BTN_SEL, CHECKIN_BTN_CSS, SIGNED_TEXT_RX } from '../src/platforms/joybuy.js';
 
 console.log('--- Testing Joybuy parser & logic ---\n');
 
@@ -206,6 +206,22 @@ test('extractFromApiJson handles API error codes and failed check-in without fal
   const expiredPayload = { code: '401', message: 'Not logged in' };
   const expiredRes = extractFromApiJson(expiredAccountUrl, expiredPayload);
   assert.equal(expiredRes.userPointsNum, undefined, 'Must not set points on expired session API response');
+});
+
+test('redesigned CheckInCard (#192): selectors cover it, signed-text regex tells Pointer from Pointé', () => {
+  assert.match(CHECKIN_BTN_SEL, /CalenderCard_checkinBtn/);
+  assert.match(CHECKIN_BTN_CSS, /CalenderCard_checkinBtn/);
+  assert.doesNotMatch(CHECKIN_BTN_CSS, /has-text/, 'querySelector subset must be plain CSS');
+  assert.doesNotMatch(CHECKIN_BTN_SEL, /CheckInCard"\] button(,|$)/, 'bare CheckInCard button would hit the reminder toggle');
+  assert.equal(SIGNED_TEXT_RX.test('Pointer'), false);
+  assert.equal(SIGNED_TEXT_RX.test('Pointé'), true);
+  assert.equal(SIGNED_TEXT_RX.test('Déjà pointé aujourd\'hui'), true);
+  assert.equal(SIGNED_TEXT_RX.test('Demain connexion +23 points'), true);
+  assert.equal(SIGNED_TEXT_RX.test('Revenez demain'), true);
+  // Redesign page source has no checkInState / buttonText
+  const res = parseJoybuyHtml('<div class="CheckInCard_outerCard__2tDMV"><button class="CalenderCard_checkinBtn__bvr7b">Pointer</button></div>');
+  assert.equal(res.checkInState, null);
+  assert.equal(res.isClaimable, false);
 });
 
 console.log(`\nAll ${passed} Joybuy tests passed successfully!`);

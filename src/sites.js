@@ -574,7 +574,7 @@ export const SITES = [
   {
     id: 'joybuy',
     name: 'Joybuy',
-    version: '1.0',
+    version: '1.1',
     subtitle: 'Daily check-in for JoyPoints (loyalty points) on the mobile web portal.',
     script: platformScript('joybuy'),
     claimOrder: 5.5,
@@ -638,7 +638,7 @@ export const SITES = [
                               hasPasswordInput;
 
           // Check for authenticated elements on the points portal
-          const hasDailyBtn = !!document.querySelector('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="DailyCheckin"] button');
+          const hasDailyBtn = !!document.querySelector('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="DailyCheckin"] button, [class*="CalenderCard_checkinBtn"], [class*="CalendarCard_checkinBtn"]');
           const hasCheckedContent = !!document.querySelector('[class*="DailyCheckin_checkedContent"], [class*="checkedContent"]');
           const hasPointsValue = !!document.querySelector('[class*="pointsValue"], [class*="pointsUnit"]');
 
@@ -672,7 +672,9 @@ export const SITES = [
 
         // Targeted element locators (scoped to real elements)
         const loginLocator = page.locator('input[type="password"], a[href*="/login"], a[href*="/signin"], button:has-text("Se connecter"), button:has-text("Connectez-vous")');
-        const authLocator = page.locator('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="DailyCheckin_checkedContent"], [class*="pointsValue"], [class*="pointsUnit"]');
+        // Selectors mirror CHECKIN_BTN_SEL in platforms/joybuy.js (not imported:
+        // that module pulls in the fingerprint libs). Redesign = CalenderCard (#192).
+        const authLocator = page.locator('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="CalenderCard_checkinBtn"], [class*="CalendarCard_checkinBtn"], [class*="DailyCheckin_checkedContent"], [class*="pointsValue"], [class*="pointsUnit"]');
 
         const QUICK_WAIT_MS = 6000;
         const which = await Promise.any([

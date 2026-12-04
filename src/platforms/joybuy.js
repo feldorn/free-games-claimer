@@ -12,6 +12,24 @@ import { FingerprintGenerator } from 'fingerprint-generator';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Daily check-in button, both Joybuy layouts: the original DailyCheckin card
+// and the CheckInCard / CalenderCard redesign (late Nov 2026, #192) whose
+// button reads "Pointer". Don't add a bare `[class*="CheckInCard"] button`:
+// the card also holds the "Me rappeler" reminder toggle, which comes first.
+export const CHECKIN_BTN_SEL = [
+  'button[data-exp*="Daily_checkin_btn"]',
+  '[class*="DailyCheckin_checkinBtn"]',
+  'div[class*="DailyCheckin"] button',
+  '[class*="CalenderCard_checkinBtn"]',
+  '[class*="CalendarCard_checkinBtn"]',
+  '[class*="CheckInCard"] button:has-text("Pointer")',
+].join(', ');
+// Plain-CSS subset for document.querySelector (no :has-text).
+export const CHECKIN_BTN_CSS = 'button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="CalenderCard_checkinBtn"], [class*="CalendarCard_checkinBtn"]';
+// Button text meaning "already checked in today" (fr). "Pointer" (check in)
+// must not match, "Pointé" (checked in) must.
+export const SIGNED_TEXT_RX = /demain|déjà|revenir|revenez|\bpointé/i;
+
 /**
  * Robust HTML / Next.js SSR hydration parser for Joybuy JoyPoints portal.
  * Extracts point balance, euro equivalence, check-in state, streak and tomorrow rewards.
@@ -318,7 +336,7 @@ if (isDirectRun) {
         break;
       }
 
-      const pageState = await page.evaluate(() => {
+      const pageState = await page.evaluate(CHECKIN_BTN_CSS => {
         const streamId = document.querySelector('meta[name="stream-page-id"]')?.getAttribute('content');
         const title = document.title || '';
         const hasPasswordInput = !!document.querySelector('input[type="password"]');
@@ -327,7 +345,7 @@ if (isDirectRun) {
                             streamId === 'Login' ||
                             hasPasswordInput;
 
-        const hasDailyBtn = !!document.querySelector('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="DailyCheckin"] button');
+        const hasDailyBtn = !!document.querySelector(CHECKIN_BTN_CSS + ', [class*="DailyCheckin"] button');
         const hasCheckedContent = !!document.querySelector('[class*="DailyCheckin_checkedContent"], [class*="checkedContent"]');
         const hasPointsValue = !!document.querySelector('[class*="pointsValue"], [class*="pointsUnit"]');
 
@@ -342,7 +360,7 @@ if (isDirectRun) {
         }
 
         return { isLoginPage, hasDailyBtn, hasCheckedContent, hasPointsValue, checkInState };
-      }).catch(() => null);
+      }, CHECKIN_BTN_CSS).catch(() => null);
 
       if (pageState?.isLoginPage) {
         alreadyLoggedIn = false;
@@ -361,7 +379,7 @@ if (isDirectRun) {
       }
 
       const loginLocator = page.locator('input[type="password"], a[href*="/login"], a[href*="/signin"], button:has-text("Se connecter"), button:has-text("Connectez-vous")');
-      const authLocator = page.locator('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"], [class*="DailyCheckin_checkedContent"], [class*="pointsValue"], [class*="pointsUnit"]');
+      const authLocator = page.locator(CHECKIN_BTN_SEL + ', [class*="DailyCheckin_checkedContent"], [class*="pointsValue"], [class*="pointsUnit"]');
 
       const which = await Promise.any([
         loginLocator.first().waitFor({ state: 'visible', timeout: QUICK_WAIT_MS }).then(() => 'login'),
@@ -497,48 +515,82 @@ if (isDirectRun) {
     if (parsed.checkInState != null) checkInState = parsed.checkInState;
     if (parsed.buttonText) buttonText = parsed.buttonText;
 
-    // 2. Locate the specific daily check-in button
+    // 2. Locate the specific daily check-in button (old DailyCheckin card or
+    // the CheckInCard redesign, see CHECKIN_BTN_SEL)
     const checkInBtn = page.locator([
-      'button[data-exp*="Daily_checkin_btn"]',
-      'button[class*="DailyCheckin_checkinBtn"]',
-      '[class*="DailyCheckin_checkinBtn"] button',
-      'div[class*="DailyCheckin"] button',
+      CHECKIN_BTN_SEL,
       'button:has-text("connexion")',
       'button:has-text("Pointage")',
     ].join(', ')).first();
 
-    let isBtnVisible = false;
-    let currentBtnText = buttonText || '';
+    // Live DOM reads of the button + balance. The redesign carries no
+    // checkInState / buttonText in the page source, so these are the only
+    // signals it gives. `disabled` is read PRE-click (state signal) or after a
+    // reload (fresh render), never in a post-click race.
+    const readBtn = async () => {
+      const visible = await checkInBtn.isVisible({ timeout: 5000 }).catch(() => false);
+      if (!visible) return { visible: false, text: '', disabled: false };
+      const info = await checkInBtn.evaluate(el => {
+        const b = el.matches('button') ? el : (el.querySelector('button') || el);
+        return {
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+          disabled: !!(b.disabled || b.getAttribute('aria-disabled') === 'true' || /disabled/i.test(String(b.className || ''))),
+        };
+      }).catch(() => ({ text: '', disabled: false }));
+      return { visible: true, ...info };
+    };
+    const readDomPoints = () => page.evaluate(() => {
+      const el = document.querySelector('[class*="pointsValue"]');
+      const num = el ? el.textContent.replace(/[^0-9]/g, '') : '';
+      return num ? Number(num) : null;
+    }).catch(() => null);
 
-    try {
-      isBtnVisible = await checkInBtn.isVisible({ timeout: 5000 }).catch(() => false);
-      if (isBtnVisible) {
-        const domText = (await checkInBtn.textContent().catch(() => '')) || '';
-        if (domText.trim()) currentBtnText = domText.trim();
+    let btn = await readBtn();
+    // The button can render disabled until React hydration finishes.
+    if (btn.visible && btn.disabled) {
+      await page.waitForTimeout(4000);
+      btn = await readBtn();
+    }
+    const isBtnVisible = btn.visible;
+    let currentBtnText = btn.text || buttonText || '';
+
+    if (balanceBefore == null) {
+      const domPts = await readDomPoints();
+      if (domPts != null) {
+        balanceBefore = domPts;
+        if (userPointsNum == null) userPointsNum = domPts;
       }
-    } catch {}
+    }
 
     // Check if the checkmark icon is rendered inside the button (rendered only when SIGNED)
     const hasCheckedContent = await page.locator('[class*="DailyCheckin_checkedContent"], [class*="checkedContent"]').first().isVisible({ timeout: 500 }).catch(() => false);
-    const hasTomorrowText = /demain/i.test(currentBtnText) || /déjà|revenir/i.test(currentBtnText);
+    const hasTomorrowText = SIGNED_TEXT_RX.test(currentBtnText);
     const isSignedState = checkInState === 5 || parsed.isAlreadyDone;
+    // Only trusted when the page gives no checkInState (redesign); the old
+    // layout's state 1 means claimable even if the button renders disabled.
+    const btnDisabled = isBtnVisible && btn.disabled && checkInState == null && !parsed.isClaimable;
 
-    // A run is already signed if SSR state is SIGNED (5), button text says "Demain...", or checkmark icon is present
-    const alreadySigned = isSignedState || hasTomorrowText || hasCheckedContent;
+    // Already signed if SSR state is SIGNED (5), button text says "Demain..." /
+    // "Pointé", the checkmark icon is present, or the button stays disabled.
+    const alreadySigned = isSignedState || hasTomorrowText || hasCheckedContent || btnDisabled;
 
     if (alreadySigned) {
       collected = false;
-      log.info(`Already checked in today! (${currentBtnText || 'Already checked in'})`);
+      log.info(`Already checked in today! (${currentBtnText || 'Already checked in'}${btnDisabled && !hasTomorrowText ? ', button disabled' : ''})`);
     } else if (isBtnVisible || checkInState === 1 || parsed.isClaimable) {
       log.info(`Found claimable check-in button (${currentBtnText || 'Daily check-in'}), clicking...`);
+      const textBefore = currentBtnText;
 
-      // Allow React hydration to complete if button is temporarily disabled on initial render
-      try {
-        await page.waitForFunction(() => {
-          const btn = document.querySelector('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"]');
-          return btn && !btn.disabled && !btn.hasAttribute('disabled');
-        }, { timeout: 4000 });
-      } catch {}
+      // Record check-in-looking API calls so an unconfirmed click shows which
+      // endpoint the redesigned page uses.
+      const checkinCalls = [];
+      const onCheckinResponse = res => {
+        const u = res.url();
+        if (/check_?in|sign/i.test(u) && !/\.(js|css|png|jpe?g|svg|webp|woff2?)(\?|$)/i.test(u)) {
+          try { const x = new URL(u); checkinCalls.push(`${x.host}${x.pathname}${x.searchParams.get('functionId') ? '?functionId=' + x.searchParams.get('functionId') : ''} ${res.status()}`); } catch {}
+        }
+      };
+      page.on('response', onCheckinResponse);
 
       const checkinResponsePromise = page.waitForResponse(
         res => res.url().includes('user_mission_daily_checkin') && res.status() === 200,
@@ -564,6 +616,7 @@ if (isDirectRun) {
       log.info('Refreshing page to update balance & streak counters...');
       // Small pause to allow backend database to commit the check-in transaction
       await page.waitForTimeout(2000);
+      page.off('response', onCheckinResponse);
 
       // Reload page to obtain fresh SSR state (updated points, streak counters, tomorrow reward)
       try {
@@ -578,6 +631,10 @@ if (isDirectRun) {
       pageHtml = await page.content().catch(() => '');
       parsed = parseJoybuyHtml(pageHtml);
       if (parsed.userPointsNum != null) userPointsNum = parsed.userPointsNum;
+      else {
+        const domPts = await readDomPoints();
+        if (domPts != null) userPointsNum = domPts;
+      }
       if (parsed.totalEuro) totalEuro = parsed.totalEuro;
       if (parsed.streakDays != null) streakDays = parsed.streakDays;
       if (parsed.streak7) streak7 = parsed.streak7;
@@ -587,8 +644,21 @@ if (isDirectRun) {
         collected = true;
       }
 
-      // Check-in success must be confirmed by API response or signed state after reload
-      if (!collected && parsed.checkInState !== 5 && !parsed.isAlreadyDone) {
+      // Redesigned page: confirm from the balance or the re-rendered button.
+      if (!collected) {
+        const after = await readBtn();
+        const balanceUp = typeof balanceBefore === 'number' && typeof userPointsNum === 'number' && userPointsNum > balanceBefore;
+        const btnChanged = after.visible && (after.disabled || SIGNED_TEXT_RX.test(after.text) || (!!textBefore && !!after.text && after.text !== textBefore));
+        if (balanceUp || btnChanged) {
+          collected = true;
+          log.ok(`Check-in confirmed by ${balanceUp ? `balance ${balanceBefore} → ${userPointsNum}` : `button now "${after.text}"${after.disabled ? ' (disabled)' : ''}`}`);
+        }
+      }
+
+      // Check-in success must be confirmed by API response, signed state, balance or button change after reload
+      if (!collected) {
+        log.info(`Check-in API calls seen: ${checkinCalls.slice(0, 6).join(', ') || 'none'}`);
+        await dumpUnknownState({ checkInState, parsed, isBtnVisible, currentBtnText, hasCheckedContent });
         throw new Error('Joybuy daily check-in was not confirmed after clicking check-in button (API did not return success and reloaded page is not in signed state)');
       }
       log.ok('Joybuy daily check-in confirmed!');
@@ -646,14 +716,14 @@ if (isDirectRun) {
     // DOM fallback for tomorrow reward if missing
     if (tomorrowPoints == null) {
       try {
-        const domTmrw = await page.evaluate(() => {
-          const btn = document.querySelector('button[data-exp*="Daily_checkin_btn"], [class*="DailyCheckin_checkinBtn"]');
+        const domTmrw = await page.evaluate(CHECKIN_BTN_CSS => {
+          const btn = document.querySelector(CHECKIN_BTN_CSS);
           if (btn) {
             const m = btn.textContent.match(/Demain.*?\+\s*(\d+)/i);
             if (m) return Number(m[1]);
           }
           return null;
-        });
+        }, CHECKIN_BTN_CSS);
         if (domTmrw != null) tomorrowPoints = domTmrw;
       } catch {}
     }
