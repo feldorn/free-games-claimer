@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.40
+
+**noVNC: the container starts again when the VNC config file is world-writable (#197).** TurboVNC 3.3.2, which went into images built from late November on, refuses to start when `/etc/turbovncserver-security.conf` can be written by group or others ("cannot have group or global write permissions"). The image ships it as 644, but on some hosts (reported on Unraid) the file shows up as 777 inside the container, so Xvnc never started. The entrypoint now removes group and other write access from that file at startup, before VNC launches. If you mounted your own copy with 644 permissions as a workaround, you can remove that mount. Thanks @leppermesiah for the report and the workaround.
+
+---
+
 ## What's new in 2.12.39
 
 **Joybuy: check-in works with the redesigned JoyPoints page (#192, #193).** Joybuy replaced its daily check-in card: the new one shows the days D1 to D7 with a **Pointer** button and no longer puts the check-in state in the page source, so every run stopped with "check-in state could not be determined". The script now finds the new button. Because the new page doesn't say whether you've already checked in, two other signals are used: the button staying disabled (or saying "Pointé" / "demain") counts as already done, and after clicking, a higher points balance or a changed button confirms the check-in. If neither shows up, the run still fails with a screenshot, and it now also logs which check-in API calls the page made, so the next report shows what to fix. The panel's Joybuy session check knows the new layout too. The old layout still works as before. Thanks @aslan91 and @h1nnak for the reports and the screenshot.

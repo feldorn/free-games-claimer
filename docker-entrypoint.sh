@@ -18,6 +18,10 @@ if [ "$(id -u)" = "0" ]; then
   rm -rf /tmp/.X11-unix
   mkdir -p /tmp/.X11-unix
   chmod 1777 /tmp/.X11-unix
+  # TurboVNC 3.3.2+ refuses to start ("cannot have group or global write
+  # permissions") when its security config is group/world writable. The
+  # image ships it 0644, but some hosts (Unraid, #197) present it as 0777.
+  chmod go-w /etc/turbovncserver-security.conf 2>/dev/null || true
 fi
 
 # --- Optional non-root mode (opt-in via PUID/PGID) ----------------------
