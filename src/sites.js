@@ -256,7 +256,7 @@ export const SITES = [
   {
     id: 'fab',
     name: 'FAB',
-    version: '0.2',
+    version: '0.3',
     subtitle: 'Claims the monthly "Limited-Time Free" assets on fab.com (Epic\'s 3D content marketplace) using your existing Epic Games session. Opt-in. Scaffolded — fab.com\'s DOM/selectors may need iteration as Epic updates the store.',
     script: platformScript('fab'),
     // Runs right after Epic so the shared browser profile already holds a

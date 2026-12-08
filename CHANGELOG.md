@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.41
+
+**FAB: free assets are no longer skipped as "already owned" when the page shows a card for something you own (#154).** A FAB listing page also shows cards for other listings, and a card for an asset already in your library carries the same "Saved in My Library" badge as the listing itself. The owned check searched the whole page for that text, so it could pick up the badge from one of those cards, log the free asset as `already owned` without claiming it, and save it as `existed`. It now treats a visible **Buy now** or **Add to My Library** button as proof you don't own the listing, whatever the cards show. The same mix-up could also confirm a checkout that failed, or make a paid listing look free (the `-100%` / `Free*` badge on another free asset's card), so those two checks now ignore other listings' cards too. Nothing to clean up: assets saved as `existed` are checked again on every run, so the next run after updating claims any that are still free. Thanks @SkyDontFall for the logs and the database entries.
+
+---
+
 ## What's new in 2.12.40
 
 **noVNC: the container starts again when the VNC config file is world-writable (#197).** TurboVNC 3.3.2, which went into images built from late November on, refuses to start when `/etc/turbovncserver-security.conf` can be written by group or others ("cannot have group or global write permissions"). The image ships it as 644, but on some hosts (reported on Unraid) the file shows up as 777 inside the container, so Xvnc never started. The entrypoint now removes group and other write access from that file at startup, before VNC launches. If you mounted your own copy with 644 permissions as a workaround, you can remove that mount. Thanks @leppermesiah for the report and the workaround.

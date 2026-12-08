@@ -6,6 +6,7 @@ import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { checkQualityGate, newQualityTally, recordQualityResult, formatQualityTally } from '#src/quality-lookup.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
+import { textOnListing, listingOwned, CLAIMED_TEXT_SEL, FREE_TEXT_SEL } from '#src/fab-dom.js';
 
 // FAB (fab.com) is Epic's unified 3D-content marketplace. Each month it
 // gives away a set of "Limited-Time Free" assets that can be permanently
@@ -196,11 +197,9 @@ try {
   // shows "Saved in My Library" plus "View in My Library" / "View in
   // Launcher" (and a "Download" for some), and the "Buy now" CTA disappears.
   // Verified against the live logged-in DOM.
-  const ownedLoc = () => page.locator('text=/saved in my library|in your library|already in your library|in my library|view in my library|view in launcher/i').first();
-  const isOwned = async () => {
-    const l = ownedLoc();
-    return await l.count() > 0 && await l.isVisible().catch(() => false);
-  };
+  // #154: a visible claim CTA overrides "Saved in My Library" badges on
+  // other listings' cards (src/fab-dom.js listingOwned).
+  const isOwned = () => listingOwned(page);
 
   for (const url of urls) {
     if (cfg.time) console.time('claim asset');
@@ -241,7 +240,8 @@ try {
       const hasBuyNow = await buyNow.count() > 0 && await buyNow.isVisible().catch(() => false);
       // Free verification for the Buy-now path: the license/price box shows
       // "Free*" and/or "-100%". Guards against ever buying a non-free listing.
-      const looksFree = await page.locator('text=/-100\\s*%|free\\*/i').first().isVisible().catch(() => false);
+      // #154: only the listing's own price box, not other listings' cards.
+      const looksFree = await textOnListing(page, FREE_TEXT_SEL, id);
 
       if (!hasAddLib && !(hasBuyNow && looksFree)) {
         if (hasBuyNow) {
@@ -414,11 +414,15 @@ try {
       // Success: the listing flips to an owned state ("Saved in My Library" /
       // "View in Launcher"). Re-check inline first, then re-navigate to the
       // listing as a fallback before deciding.
+      // #154: poll the scoped check (other listings' cards don't count).
       let claimed = false;
-      try {
-        await page.locator('text=/saved in my library|added to (my )?library|in your library|view in launcher|view in my library/i').first().waitFor({ state: 'visible', timeout: cfg.timeout });
-        claimed = true;
-      } catch {
+      for (const until = Date.now() + cfg.timeout; Date.now() < until;) {
+        if (await textOnListing(page, CLAIMED_TEXT_SEL, id)) {
+          claimed = true; break;
+        }
+        await page.waitForTimeout(500);
+      }
+      if (!claimed) {
         // v2.9.1: capture the actual failed-checkout state BEFORE the fallback
         // re-nav overwrites it — otherwise every failure screenshot shows the
         // clean product page (see ypurpl's #127). This is our only window into
