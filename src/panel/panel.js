@@ -932,9 +932,19 @@ function _captureErrorContext() {
 // cost is negligible). Returns null if nothing matches; callers must
 // tolerate that (services with idiosyncratic headers, or entries recorded
 // before their site existed in the registry).
+// Runner sub-section headers that aren't a registry name (log.section()
+// inside a runner). Without these the entry has no siteId, so neither
+// success sweep can ever clear it (#199: MS summary apprise failure filed
+// under "Mobile").
+const SECTION_SITE_ALIASES = {
+  'desktop': 'microsoft',
+  'mobile': 'microsoft-mobile',
+  'steam points shop (weekly item)': 'steam',
+};
 function _resolveSiteIdFromScript(script) {
   if (!script) return null;
   const key = String(script).trim().toLowerCase();
+  if (SECTION_SITE_ALIASES[key]) return SECTION_SITE_ALIASES[key];
   for (const s of SITE_REGISTRY) {
     if (String(s.name || '').toLowerCase() === key) return s.id;
     if (String(s.id || '').toLowerCase() === key) return s.id;
@@ -2259,9 +2269,17 @@ function _sweepStaleUndecidedDiagnostics() {
   if (!diagnosticsDb || !diagnosticsDb.data || !diagnosticsDb.data.errors) return;
   const errs = diagnosticsDb.data.errors;
   const swept = [];
+  let retagged = 0;
   for (const fp of Object.keys(errs)) {
     const e = errs[fp];
     if (!e || e.decided) continue;
+    // Backfill (#199): network / apprise entries recorded before v2.12.38
+    // never got transientLikely, so they showed as real errors (banner,
+    // no "notify" pill) until they happened again.
+    if (!e.transientLikely && (isNetworkErrorMessage(e.message) || isNotifyDeliveryErrorMessage(e.message))) {
+      e.transientLikely = true;
+      retagged++;
+    }
     // Network-class entries (#158) are swept at any count — recurrence of
     // a DNS blip isn't a signal that something in the code is wrong.
     if ((e.count || 0) !== 1 && !isNetworkErrorMessage(e.message) && !isNotifyDeliveryErrorMessage(e.message)) continue;
@@ -2281,8 +2299,10 @@ function _sweepStaleUndecidedDiagnostics() {
     delete errs[fp];
     swept.push(`${e.script || entrySiteId} (fp=${fp.slice(0, 8)})`);
   }
-  if (swept.length) {
+  if (swept.length || retagged) {
     diagnosticsDb.write().catch(err => console.warn(`[${datetime()}] diagnostics-state stale-sweep write failed: ${err.message}`));
+  }
+  if (swept.length) {
     console.log(`[${datetime()}] Diagnostics: swept ${swept.length} stale undecided error${swept.length === 1 ? '' : 's'} superseded by later success (${swept.join(', ')}).`);
   }
 }
@@ -3347,6 +3367,10 @@ async function getState() {
       for (const [fp, e] of Object.entries(errs)) {
         if (e.decided) continue;
         if (e.transientLikely) continue;
+        // Judge by message too: entries stored before v2.12.38 keep
+        // transientLikely=false until they recur, so an old failed apprise
+        // delivery still raised the banner on 2.12.41 (#199).
+        if (isNetworkErrorMessage(e.message) || isNotifyDeliveryErrorMessage(e.message)) continue;
         if (!latest || (e.lastSeen || '') > (latest.lastSeen || '')) {
           latest = { fingerprint: fp, ...e };
         }

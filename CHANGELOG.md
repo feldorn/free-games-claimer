@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.42
+
+**Old failed-notification errors no longer raise the report banner (#199).** Since 2.12.38 a failed `apprise` delivery is treated as a problem with your notification setup, not something to report: no banner, a `notify` pill in Alerts, and it clears after the next successful run. That only applied to errors recorded *after* updating, though. An entry saved by an older version kept its "real error" flag until it happened again, so the banner could still offer to report it on 2.12.41. The panel now re-flags those older entries when it starts, and the banner checks the error message itself, so failed notifications and network blips never raise it. A failure during the Microsoft Rewards run could also be filed under the log section name `Mobile` (or `Desktop`, `Steam Points Shop`), which the panel couldn't match to a service, so it was never cleared after a later successful run. Those names now map to their service. Nothing to do: leftover entries are cleared on the first start after updating. Thanks @jeeftor for the report.
+
+---
+
 ## What's new in 2.12.41
 
 **FAB: free assets are no longer skipped as "already owned" when the page shows a card for something you own (#154).** A FAB listing page also shows cards for other listings, and a card for an asset already in your library carries the same "Saved in My Library" badge as the listing itself. The owned check searched the whole page for that text, so it could pick up the badge from one of those cards, log the free asset as `already owned` without claiming it, and save it as `existed`. It now treats a visible **Buy now** or **Add to My Library** button as proof you don't own the listing, whatever the cards show. The same mix-up could also confirm a checkout that failed, or make a paid listing look free (the `-100%` / `Free*` badge on another free asset's card), so those two checks now ignore other listings' cards too. Nothing to clean up: assets saved as `existed` are checked again on every run, so the next run after updating claims any that are still free. Thanks @SkyDontFall for the logs and the database entries.
