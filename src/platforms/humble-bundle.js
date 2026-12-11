@@ -115,7 +115,7 @@ _summaryStats = {
   claimed: 0,
   skipped: 0,
   display: 'onPage',
-  onPage: products.size,
+  onPage: cards.length, // all priced products read, like Ubisoft; free count is its own line
   new: newEntries.length,
 };
 

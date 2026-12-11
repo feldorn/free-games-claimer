@@ -837,7 +837,7 @@ export const SITES = [
   {
     id: 'humble-bundle',
     name: 'Humble Bundle',
-    version: '0.3',
+    version: '0.4',
     subtitle: 'Watch-only: pings you when a free item appears on the humblebundle.com store front. No login, no auto-claim — go grab manually. Reads the product cards off the page, so a Humble redesign can need an update.',
     script: platformScript('humble-bundle'),
     claimOrder: 7,
