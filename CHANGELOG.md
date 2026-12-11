@@ -8,6 +8,8 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 **Humble Bundle watcher works again.** Humble rebuilt its store: the search page now redirects to the store front and the search API the watcher listened to is gone, so every run logged `API responses captured: 0` and could never see a free item. The watcher now reads the product cards on the store front (where Humble features its giveaways) and notifies when one is priced Free or 0. It also fixes a quieter bug: with nothing free, the watcher's saved list stayed empty, so the first free item it ever found was recorded as the starting point and never notified. `HUMBLE_PAGE_URL` now points at a store page to read (for example a `/store/promo/...` page) instead of a search URL; if you set it to an old `/store/search` URL, remove it. Nothing else to do.
 
+**Epic: a game whose page never shows its Get button now leaves a screenshot (#200).** For some users, a few games listed by GamerPower fail with `CTA button never loaded` while claiming fine elsewhere, and the log didn't say what the page showed instead. The run now saves a screenshot, logs the page address, heading, sidebar text and visible buttons, and attaches the screenshot to that run's notification (unless screenshot attachments are turned off). If you see this failure, please post those log lines in #200.
+
 ---
 
 ## What's new in 2.12.43

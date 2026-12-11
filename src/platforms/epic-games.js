@@ -244,6 +244,51 @@ if (cfg.debug_network) {
 }
 
 const notify_games = [];
+// Last "CTA never loaded" screenshot, attached to the run's failure
+// notification so the user can see what Epic showed instead of a button.
+let ctaFailShot = null;
+
+// When a product page never renders its purchase button, log what it did
+// show (final URL, heading, sidebar text, visible buttons) and keep a
+// screenshot. Seen only for some users and regions (h1nnak on #200: two
+// GamerPower-listed games that claim fine in the US); without this the
+// log says nothing about why. Best-effort, never throws.
+async function dumpCtaMissing(page, id) {
+  if (page.isClosed()) return null;
+  let file = null;
+  try {
+    file = screenshot('failed', `${filenamify(id)}_no-cta_${filenamify(datetime())}.png`);
+    await page.screenshot({ path: file, fullPage: false, timeout: 15000 });
+    log.info(`Screenshot: ${file}`);
+  } catch (e) {
+    log.info(`Screenshot failed: ${String(e?.message || e).split('\n')[0]}`);
+    file = null;
+  }
+  try {
+    const info = await page.evaluate((sel) => {
+      const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+      const cta = document.querySelector(sel);
+      return {
+        h1: clean(document.querySelector('h1')?.textContent).slice(0, 80),
+        cta: cta ? clean(cta.textContent).slice(0, 60) || '(empty)' : 'none',
+        sidebar: clean(document.querySelector('section[class*="_sidebar_"]')?.innerText).slice(0, 200),
+        buttons: Array.from(document.querySelectorAll('button, [role=button]'))
+          .filter(b => b.offsetParent !== null)
+          .map(b => clean(b.textContent).slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 12),
+        body: clean(document.body?.innerText).slice(0, 200),
+      };
+    }, CTA_SELECTOR);
+    log.info(`Page: ${page.url()}, title "${(await page.title().catch(() => '')).slice(0, 80)}", h1 "${info.h1}"`);
+    log.info(`CTA element: ${info.cta}; sidebar: "${info.sidebar || 'none'}"`);
+    log.info(`Visible buttons (${info.buttons.length}): ${info.buttons.map(t => `"${t}"`).join(', ') || 'none'}`);
+    if (!info.sidebar) log.info(`Page text: "${info.body}"`);
+  } catch (e) {
+    log.info(`Page dump failed: ${String(e?.message || e).split('\n')[0]}`);
+  }
+  return file;
+}
 const qualityTally = newQualityTally(); // v2.12.0 (#148)
 // Epic returns each free game twice — once for PC, once for Mobile (or
 // both PC variants for a single title). We process each entry to capture
@@ -694,6 +739,8 @@ try {
       }
     } catch (e) {
       log.fail(`CTA button never loaded for ${url} (${e.message?.split('\n')[0] || e}) — skipping this game`);
+      const shot = await dumpCtaMissing(page, skipId);
+      if (shot) ctaFailShot = shot;
       notify_games.push({ title: skipId, url, status: 'failed: CTA never loaded' });
       if (cfg.time) console.timeEnd('claim game');
       continue;
@@ -1272,7 +1319,8 @@ try {
     // failures and capture-required entries promote it back to 'action'
     // so xh43k's "actions only" mode still surfaces them. (#31)
     const hasActionable = notify_games.some(g => g.status === 'failed' || g.status === 'action');
-    await notify(`epic-games (${user}):<br>${html_game_list(notify_games)}`, { kind: hasActionable ? 'action' : 'summary' });
+    const attach = ctaFailShot && cfg.notify_attach_screenshots !== false ? { screenshot: ctaFailShot } : {};
+    await notify(`epic-games (${user}):<br>${html_game_list(notify_games)}`, { kind: hasActionable ? 'action' : 'summary', ...attach });
   }
 }
 if (cfg.debug) writeFileSync(path.resolve(cfg.dir.browser, 'cookies.json'), JSON.stringify(await context.cookies()));
