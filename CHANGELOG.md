@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.43
+
+**Epic: holiday mystery games are no longer reported as failed (#200).** During Epic's Holiday Sale, the promotions API lists each day's mystery game under a placeholder page (`holidaysale-mysterygame1-2026`), a countdown page with no Get button, and puts the real game's page in a different field. The script queued the placeholder page next to the real game's tile, so every run claimed the game but also reported `CTA button never loaded` and a failure in the notification. It now uses the real game's page, and skips a mystery game Epic hasn't revealed yet with an info line. Nothing to do: the next run after updating no longer shows the false failure. Thanks @amphoterism for the diagnosis and the fix.
+
+---
+
 ## What's new in 2.12.42
 
 **Old failed-notification errors no longer raise the report banner (#199).** Since 2.12.38 a failed `apprise` delivery is treated as a problem with your notification setup, not something to report: no banner, a `notify` pill in Alerts, and it clears after the next successful run. That only applied to errors recorded *after* updating, though. An entry saved by an older version kept its "real error" flag until it happened again, so the banner could still offer to report it on 2.12.41. The panel now re-flags those older entries when it starts, and the banner checks the error message itself, so failed notifications and network blips never raise it. A failure during the Microsoft Rewards run could also be filed under the log section name `Mobile` (or `Desktop`, `Steam Points Shop`), which the panel couldn't match to a service, so it was never cleared after a later successful run. Those names now map to their service. Nothing to do: leftover entries are cleared on the first start after updating. Thanks @jeeftor for the report.

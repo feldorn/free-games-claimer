@@ -192,7 +192,17 @@ try {
     const promos = el.promotions?.promotionalOffers?.[0]?.promotionalOffers || [];
     const isFree = promos.some(o => o.discountSetting?.discountPercentage === 0);
     if (!isFree) continue;
-    const slug = el.catalogNs?.mappings?.[0]?.pageSlug || el.urlSlug;
+    // Holiday mystery games (offerType OTHERS) have no catalogNs mapping and a
+    // placeholder urlSlug (holidaysale-mysterygameN-YYYY: a countdown page
+    // with no CTA, so it always "failed: CTA never loaded", #200). The real
+    // game's page is productSlug; "[]" means not revealed yet.
+    const mapped = el.catalogNs?.mappings?.[0]?.pageSlug;
+    const prod = el.productSlug && el.productSlug !== '[]' ? el.productSlug.replace(/\/home$/, '') : null;
+    const slug = mapped || prod || el.urlSlug;
+    if (slug && /^holidaysale-mysterygame/i.test(slug)) {
+      log.info(`${el.title}: mystery game not revealed yet — skipping`);
+      continue;
+    }
     if (slug) offerIdMap[decodeURIComponent(slug).toLowerCase()] = el.id;
   }
   apiFreeSlugs = Object.keys(offerIdMap);
