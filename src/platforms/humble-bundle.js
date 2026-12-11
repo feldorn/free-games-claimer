@@ -3,25 +3,24 @@ import { datetime, notify, log, dataDir, handleSIGINT } from '#src/util.js';
 import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
+import { parseHumbleCards } from '#src/humble-parse.js';
 
 // Watch-only Humble Bundle free-items tracker. No login, no auto-claim —
-// loads humblebundle.com/store/search?priceMax=0 in a real browser
-// (Humble's Cloudflare gating rejects bare HTTP clients on the search
-// API, but lets a real browser through to fetch the same data after a
-// JS challenge), captures the API response the page itself fires, then
-// diffs against a saved baseline and pushes a notification on new
-// items. Mirrors the Ubisoft watcher pattern but uses Playwright since
-// Humble's data is loaded client-side.
+// loads the Humble store in a real browser, reads the product cards off the
+// page, and notifies when a card priced Free / 0 appears that wasn't there
+// on the previous run.
+//
+// v0.3: Humble rebuilt the store on Next.js (seen 2026-12-11). /store/search
+// and the category URLs redirect to /store, /store/api/search is a 404, and
+// the page no longer fetches any product JSON, so the old response
+// interceptor captured nothing ("API responses captured: 0" every run).
+// Free giveaways are featured on the store front, so that's the page we
+// read; HUMBLE_PAGE_URL can point at a promo page instead.
 //
 // Why watch-only: Humble's actual claim flow varies across promo
 // formats (community freebie vs Choice unlock vs Trove drop), often
 // requires captcha, and the resulting Steam-key reveal is unstable
-// across UI refreshes. Watching the public store search for items
-// priced at 0 and pushing a notification on new ones is the
-// cheaper-to-maintain default. Upgrade to claim+redeem (writing
-// entries with code + store: 'steampowered.com' so the panel's Steam
-// batch redeemer picks them up) once the flow has been observed
-// stable across multiple promo events.
+// across UI refreshes.
 
 handleSIGINT();
 log.section(`Humble Bundle (v${siteVersion('humble-bundle')})`);
@@ -31,17 +30,7 @@ process.on('exit', code => {
   if (!code) log.summary(_summaryStats);
 });
 
-// Humble's `?priceMax=0` URL parameter does NOT actually filter the
-// search to free items (verified live: the response returned 20
-// paid titles the first time we tried it). Humble's free items
-// surface as curated promo banners rather than via an exposed
-// "free only" filter. We hit the standard newest-first search and
-// rely on client-side `current_price.amount === 0` filtering — that
-// catches the rare genuinely-free entries when they appear in the
-// search response. Iterating to a curated promo URL (e.g.
-// /store/promo/<slug>) once one is identified would make this
-// runner sharper.
-const URL_PAGE = cfg.humble_page_url || 'https://www.humblebundle.com/store/search?sort=newest'; // HUMBLE_PAGE_URL override
+const URL_PAGE = cfg.humble_page_url || 'https://www.humblebundle.com/store'; // HUMBLE_PAGE_URL override
 
 // Retry policy shared by this site's top-level navigations.
 const HUMBLE_NAV = { attempts: 2, backoffMs: 5000, gotoOpts: { waitUntil: 'domcontentloaded', timeout: 30000 }, siteId: 'humble-bundle' };
@@ -59,11 +48,11 @@ function saveState(state) {
 }
 
 let context, page;
-let captured = []; // accumulates products from any matching API responses
+let groups = []; // [{ href, texts }] per /store/<slug> link on the page
 try {
   // headless:false — the container only ships the full chrome binary, not
   // the separate chrome-headless-shell. The page renders into VNC; we close
-  // the context once the API response has been captured.
+  // the context once the cards have been read.
   ({ context, page } = await launchContext('humble-bundle', {
     record: false,
     sigint: false, // handleSIGINT() already registered above
@@ -71,32 +60,19 @@ try {
   }));
   context.setDefaultTimeout(30000);
 
-  // Listen for the JSON the page itself fetches to populate the grid.
-  // The path historically lives under /store/api/search; if Humble moves
-  // it the predicate stays loose enough to catch likely renames.
-  page.on('response', async (resp) => {
-    try {
-      const u = resp.url();
-      if (!/\/store\/api\/(search|products)/i.test(u)) return;
-      if (!resp.ok()) return;
-      const ct = resp.headers()['content-type'] || '';
-      if (!/json/.test(ct)) return;
-      const json = await resp.json();
-      const items = Array.isArray(json?.results) ? json.results
-        : Array.isArray(json?.products) ? json.products
-        : Array.isArray(json) ? json
-        : [];
-      for (const r of items) captured.push(r);
-    } catch { /* swallow per-response parse errors */ }
-  });
-
   await gotoWithRetry(page, URL_PAGE, HUMBLE_NAV);
-  // Give the SPA a moment to fire its product fetch and Cloudflare to
-  // settle. We don't wait on a specific selector because Humble's
-  // tile classnames are React-hashed and shift between deploys; the
-  // response interceptor is the stable hook.
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(2000);
+  // Card classnames are Tailwind utility soup, so key on the product links.
+  // Text comes from leaf elements (textContent: off-screen carousel cards
+  // have empty innerText) so a link wrapping title + price yields separate
+  // tokens instead of one "Title$8.99" string.
+  groups = await page.evaluate(() => Array.from(document.querySelectorAll('a[href*="/store/"]')).map(a => {
+    let href = a.getAttribute('href') || '';
+    try { href = new URL(href, location.origin).pathname; } catch {}
+    const leaves = a.children.length ? Array.from(a.querySelectorAll('*')).filter(el => !el.children.length) : [a];
+    return { href, texts: leaves.map(el => el.textContent || '') };
+  }));
 } catch (e) {
   log.warn(`Humble watch fetch failed: ${e.message.split('\n')[0]}`);
   try { if (context) await context.close(); } catch {}
@@ -107,39 +83,15 @@ try {
   try { if (context) await context.close(); } catch {}
 }
 
-log.status('API responses captured', captured.length);
-if (captured.length === 0) {
-  log.warn('Humble store rendered no API products — endpoint or page URL may need updating');
+const cards = parseHumbleCards(groups);
+log.status('Products on page', cards.length);
+if (cards.length === 0) {
+  log.warn(`Humble store showed no priced product cards at ${URL_PAGE} — page layout or URL may need updating`);
   process.exit(0);
 }
 
-// Filter to genuinely free items. Humble's `current_price.amount` is in
-// dollars (not cents) for the search response — confirmed by setting
-// priceMax=0 and seeing all results report amount=0. Safe-parse anyway.
-function priceOf(r) {
-  const p = r.current_price?.amount ?? r.price?.amount ?? r.full_price?.amount;
-  if (p == null) return null;
-  const n = Number(p);
-  return Number.isFinite(n) ? n : null;
-}
-
 const products = new Map();
-for (const r of captured) {
-  if (!r || typeof r !== 'object') continue;
-  const id = r.machine_name || r.human_url || r.id;
-  const name = r.human_name || r.title || id;
-  if (!id || !name) continue;
-  const price = priceOf(r);
-  if (price == null || price > 0) continue;
-  const url = r.human_url
-    ? (r.human_url.startsWith('http') ? r.human_url : 'https://www.humblebundle.com/store/' + r.human_url)
-    : `https://www.humblebundle.com/store/${id}`;
-  // Keep a small note hint for the notification body (storefront tag,
-  // delivery method, or os list — whichever the response carries).
-  const note = r.delivery_methods?.length ? r.delivery_methods.join(',')
-    : (r.os?.length ? r.os.join(',') : 'free');
-  if (!products.has(id)) products.set(id, { name, url, note });
-}
+for (const c of cards) if (c.free) products.set(c.id, { name: c.name, url: c.url, note: 'free' });
 
 log.status('Free products on page', products.size);
 
@@ -152,8 +104,11 @@ for (const [id, info] of products) {
   if (!prev.products?.[id]) newEntries.push({ id, ...info });
 }
 
-const isFirstRun = Object.keys(prev.products || {}).length === 0;
-saveState({ products: current });
+// Baseline is an explicit flag: free items are rare, so "no products in the
+// state file" is the normal steady state, and treating it as a first run
+// meant the first free item ever seen became the silent baseline.
+const isFirstRun = !prev.baselined && Object.keys(prev.products || {}).length === 0;
+saveState({ baselined: true, products: current });
 
 _summaryStats = {
   siteId: 'humble-bundle',

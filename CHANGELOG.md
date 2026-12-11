@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.44
+
+**Humble Bundle watcher works again.** Humble rebuilt its store: the search page now redirects to the store front and the search API the watcher listened to is gone, so every run logged `API responses captured: 0` and could never see a free item. The watcher now reads the product cards on the store front (where Humble features its giveaways) and notifies when one is priced Free or 0. It also fixes a quieter bug: with nothing free, the watcher's saved list stayed empty, so the first free item it ever found was recorded as the starting point and never notified. `HUMBLE_PAGE_URL` now points at a store page to read (for example a `/store/promo/...` page) instead of a search URL; if you set it to an old `/store/search` URL, remove it. Nothing else to do.
+
+---
+
 ## What's new in 2.12.43
 
 **Epic: holiday mystery games are no longer reported as failed (#200).** During Epic's Holiday Sale, the promotions API lists each day's mystery game under a placeholder page (`holidaysale-mysterygame1-2026`), a countdown page with no Get button, and puts the real game's page in a different field. The script queued the placeholder page next to the real game's tile, so every run claimed the game but also reported `CTA button never loaded` and a failure in the notification. It now uses the real game's page, and skips a mystery game Epic hasn't revealed yet with an info line. Nothing to do: the next run after updating no longer shows the false failure. Thanks @amphoterism for the diagnosis and the fix.
