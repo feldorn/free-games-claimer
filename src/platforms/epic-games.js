@@ -9,6 +9,7 @@ import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
 import { getMobileGames } from '#src/epic-games-mobile.js';
 import { checkEpicAccountSession, resumeEpicAccountSwitcher } from '#src/epic-session.js';
+import { waitCtaOrRegionLock } from '#src/epic-region.js';
 import { fetchGamerPowerGiveaways, filterFor as filterGpFor, resolveGamerPowerHref, unhandledPlatforms as gpUnhandled } from '#src/gamerpower.js';
 import { fetchFGFPosts, filterFor as filterFgfFor, unhandledPlatforms as fgfUnhandled, cleanTitle as fgfClean } from '#src/freegamefindings.js';
 
@@ -718,30 +719,35 @@ try {
     // timeout on game #4 of 4 broke the whole Epic pass. URL is
     // logged on failure so the next diagnostics submission identifies
     // which page caused it without needing a debug rerun.
-    const ctaReady = () => page.waitForFunction(
-      (sel) => {
-        const btn = document.querySelector(sel);
-        return btn && /[ei]/i.test(btn.textContent) && btn.textContent != 'Loading';
-      },
-      CTA_SELECTOR,
-      { timeout: 30000 },
-    );
+    // Resolves 'cta' when the purchase button has rendered, or 'region' when
+    // Epic shows its "unavailable for your platform or region" page instead
+    // (#200: GamerPower lists games worldwide that some regions can't get).
+    const ctaReady = () => waitCtaOrRegionLock(page, CTA_SELECTOR, 30000);
+    let ctaState;
     try {
       try {
-        await ctaReady();
+        ctaState = await ctaReady();
       } catch {
         // A product page that didn't hydrate in 30s rarely does at 60s, but
         // a fresh load usually renders within a few seconds.
         log.info(`CTA not ready after 30s for ${url} — reloading once`);
         await dismissLauncherModal(page);
         await page.reload({ waitUntil: 'commit' });
-        await ctaReady();
+        ctaState = await ctaReady();
       }
     } catch (e) {
       log.fail(`CTA button never loaded for ${url} (${e.message?.split('\n')[0] || e}) — skipping this game`);
       const shot = await dumpCtaMissing(page, skipId);
       if (shot) ctaFailShot = shot;
       notify_games.push({ title: skipId, url, status: 'failed: CTA never loaded' });
+      if (cfg.time) console.timeEnd('claim game');
+      continue;
+    }
+    if (ctaState === 'region') {
+      // Not stored in the claim DB (no game_id without the product page);
+      // GamerPower keeps listing it, so later runs skip it again in seconds.
+      log.skip(skipId, 'unavailable in your region');
+      notify_games.push({ title: skipId, url, status: 'unavailable-in-region' });
       if (cfg.time) console.timeEnd('claim game');
       continue;
     }
@@ -1299,7 +1305,7 @@ try {
   log.summary({
     siteId: 'epic-games',
     claimed: uniqueByTitle('claimed'),
-    skipped: uniqueByTitle('skipped') + notifyOnlyTitles.size,
+    skipped: uniqueByTitle('skipped') + uniqueByTitle('unavailable-in-region') + notifyOnlyTitles.size,
     display: 'alreadyOwned',
     alreadyOwned: uniqueByTitle('existed'),
     failed: uniqueByTitle('failed'),

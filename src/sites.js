@@ -187,7 +187,7 @@ export const SITES = [
   {
     id: 'epic-games',
     name: 'Epic Games',
-    version: '2.4',
+    version: '2.5',
     subtitle: null,
     script: platformScript('epic-games'),
     claimOrder: 3,

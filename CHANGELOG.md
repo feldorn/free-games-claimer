@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.46
+
+**Epic: games that aren't sold in your region are skipped, not reported as failed (#200).** GamerPower lists Epic giveaways worldwide, but some of them aren't available everywhere. For those, Epic shows "This content is currently unavailable for your platform or region" instead of the store page, so the run waited a minute for a Get button that never came and logged `CTA button never loaded` as a failure on every run. The run now recognizes that page (in English, German and other store languages) within a few seconds and logs a skip saying `unavailable in your region`. A page that never shows its Get button for any other reason still fails with a screenshot, as in 2.12.44. Thanks @h1nnak for the screenshot that showed what Epic displays.
+
+---
+
 ## What's new in 2.12.45
 
 **Humble Bundle summary counts every product it read.** The run summary said `0 on page` while the line above it said `Products on page: 78`, because the summary only counted free items. It now shows all products on the page, the same way the Ubisoft watcher does; the free count stays on its own `Free products on page` line.
