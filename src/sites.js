@@ -760,7 +760,9 @@ export const SITES = [
           return { loggedIn: false };
         }
         const user = await readMicrosoftRewardsUser(page);
-        return { loggedIn: true, user: user || 'Microsoft account' };
+        // A signed-out profile can stay on rewards.bing.com without redirecting,
+        // so the account widget is the only proof of a session.
+        return user ? { loggedIn: true, user } : { loggedIn: false };
       } catch (e) {
         // Surface the error so postRunSessionCheck can distinguish "page
         // rendered, said not logged in" from "couldn't check at all"
@@ -802,7 +804,7 @@ export const SITES = [
         // Same account as the desktop entry; the card title already says "(Mobile)",
         // so don't append it here too.
         const user = await readMicrosoftRewardsUser(page);
-        return { loggedIn: true, user: user || 'Microsoft account' };
+        return user ? { loggedIn: true, user } : { loggedIn: false };
       } catch (e) {
         // Surface the error so postRunSessionCheck can distinguish "page
         // rendered, said not logged in" from "couldn't check at all"
