@@ -455,7 +455,7 @@ async function checkSiteStatus(siteId) {
 // validates that at least one cookie's domain matches the target site,
 // applies them via a fresh persistent context against the site's
 // browserDir, then re-runs checkSiteStatus to confirm the session was
-// activated. Used by the Sessions-tab "↑ Cookie" button on each card.
+// activated. Used by the Sessions-tab "Cookie" button on each card.
 const COOKIE_MAX_COUNT = 500;
 const COOKIE_MAX_BYTES = 256 * 1024;
 
@@ -3263,7 +3263,7 @@ async function getState() {
       // hardcoded ID lists. Mirrors the registry value as-is.
       scheduleKind: site.scheduleKind || null,
       lastSuccessfulRun: lastRunSuccess[id] || null,
-      // External-link target for the Sessions card "↗" icon. homeUrl
+      // External-link target for the Sessions card external-link icon. homeUrl
       // (where the user actually wants to land — store landing page,
       // rewards dashboard, etc.) wins; loginUrl is the fallback for
       // sites where it's already a useful destination (Prime, GOG,
@@ -3794,6 +3794,30 @@ function sendJson(res, data, status = 200) {
   res.end(JSON.stringify(data));
 }
 
+// Stroke icons (24px grid) shared by the panel markup, the browser-side
+// script, and CSS masks. Inline SVG keeps the panel free of icon fonts and
+// renders identically across platforms, unlike emoji glyphs.
+const ICON_PATHS = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  alertCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  external: '<path d="M7 17 17 7M8 7h9v9"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+  undo: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  chevronRight: '<path d="m9 6 6 6-6 6"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
+  upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+};
+const ICON_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const iconSvg = d => `<svg class="icon" width="14" height="14" ${ICON_ATTRS} aria-hidden="true">${d}</svg>`;
+const ICONS = Object.fromEntries(Object.entries(ICON_PATHS).map(([name, d]) => [name, iconSvg(d)]));
+const maskSvg = d => `<svg xmlns="http://www.w3.org/2000/svg" ${ICON_ATTRS.replace('currentColor', 'black')}>${d}</svg>`;
+const iconMask = name => `url("data:image/svg+xml,${encodeURIComponent(maskSvg(ICON_PATHS[name]))}")`;
+
 const PANEL_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3858,11 +3882,12 @@ const PANEL_HTML = `<!DOCTYPE html>
 
   /* Header */
   .header { background: var(--bg); padding: 12px 20px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; position: relative; }
+  .icon { flex-shrink: 0; vertical-align: -2px; }
   .header-top { display: flex; align-items: center; gap: 20px; margin-bottom: 12px; }
   .header h1 { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; letter-spacing: -0.005em; }
   .header h1 img { height: 24px; width: 24px; flex-shrink: 0; border-radius: var(--radius); }
   .header-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-  .header-collapse { position: absolute; right: 12px; bottom: 2px; background: transparent; border: none; color: var(--text-3); cursor: pointer; padding: 2px 6px; font-size: 12px; line-height: 1; border-radius: var(--radius-sm); transition: color var(--dur-1) ease; }
+  .header-collapse { position: absolute; right: 12px; bottom: 2px; display: inline-flex; align-items: center; background: transparent; border: none; color: var(--text-3); cursor: pointer; padding: 2px 6px; font-size: 12px; line-height: 1; border-radius: var(--radius-sm); transition: color var(--dur-1) ease; }
   @media (hover: hover) and (pointer: fine) {
     .header-collapse:hover { color: var(--text); }
   }
@@ -3886,7 +3911,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .compact-sessions { display: none; flex-wrap: wrap; gap: 6px; padding: 2px 0 0; }
   body[data-tab="sessions"] .compact-sessions.shown { display: flex; cursor: pointer; }
   .compact-sessions .mini-card { display: inline-flex; align-items: center; gap: 6px; height: 24px; background: var(--surface-1); border: 1px solid var(--border); padding: 0 8px; border-radius: var(--radius); font-size: 12px; color: var(--text-2); transition: border-color var(--dur-1) ease; }
-  .compact-sessions .mini-card .mini-glyph { font-weight: 600; color: var(--text-3); }
+  .compact-sessions .mini-card .mini-glyph { display: inline-flex; color: var(--text-3); }
   .compact-sessions .mini-card.logged-in     .mini-glyph, .compact-sessions .mini-card.logged_in     .mini-glyph { color: var(--ok); }
   .compact-sessions .mini-card.not-logged-in .mini-glyph, .compact-sessions .mini-card.not_logged_in .mini-glyph { color: var(--danger); }
   .compact-sessions .mini-card.error         .mini-glyph { color: var(--warn); }
@@ -3899,16 +3924,16 @@ const PANEL_HTML = `<!DOCTYPE html>
      neutral so three banners stacked still read as one interface. */
   .captcha-banner, .headless-banner, .diag-banner { background: var(--surface-1); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: var(--radius-lg); margin: 0 0 8px; display: flex; align-items: center; gap: 12px; }
   .captcha-banner { border-color: var(--danger-border); cursor: pointer; transition: background-color var(--dur-1) ease; }
-  .captcha-banner .cb-icon { font-size: 15px; flex-shrink: 0; color: var(--danger); }
+  .captcha-banner .cb-icon { display: inline-flex; flex-shrink: 0; color: var(--danger); }
   .captcha-banner .cb-text { flex: 1; font-weight: 500; line-height: 1.4; }
   .captcha-banner .cb-cta  { font-weight: 500; color: var(--danger-text); white-space: nowrap; }
   .headless-banner { border-color: var(--warn-border); }
-  .headless-banner .hb-icon { font-size: 15px; flex-shrink: 0; color: var(--warn); }
+  .headless-banner .hb-icon { display: inline-flex; flex-shrink: 0; color: var(--warn); }
   .headless-banner .hb-text { flex: 1; font-weight: 500; line-height: 1.4; }
   .headless-banner .hb-text small { display: block; font-weight: 400; color: var(--text-2); margin-top: 2px; font-size: 12px; }
   /* Error-report banner: an undecided crash with Share / Don't Share /
      Never Share. Informational, so it keeps the neutral border. */
-  .diag-banner .db-icon { font-size: 15px; flex-shrink: 0; color: var(--text-3); }
+  .diag-banner .db-icon { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
   .diag-banner .db-text { flex: 1; font-size: 13px; line-height: 1.45; }
   .diag-banner .db-text b { color: var(--text); }
   .diag-banner .db-text small { color: var(--text-3); font-size: 12px; display: block; margin-top: 2px; font-family: var(--font-mono); }
@@ -3984,7 +4009,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .notif-row { padding: 12px 14px; border-bottom: 1px solid var(--border); transition: background-color var(--dur-1) ease; }
   .notif-row:last-child { border-bottom: none; }
   .notif-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; }
-  .notif-header .notif-chevron { width: 14px; color: var(--text-3); font-size: 12px; user-select: none; flex-shrink: 0; }
+  .notif-header .notif-chevron { display: inline-flex; width: 14px; color: var(--text-3); user-select: none; flex-shrink: 0; }
   .notif-header .notif-time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text); min-width: 48px; flex-shrink: 0; margin-right: 6px; }
   .notif-header .notif-time .notif-date { display: block; font-size: 11px; color: var(--text-3); margin-top: 1px; }
   .notif-header .ar-state { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; background: var(--surface-3); color: var(--text-2); }
@@ -4110,7 +4135,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .svc-head { display: flex; align-items: center; gap: 14px; }
   .svc-expand { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; margin: 4px 0; padding: 8px 10px; cursor: pointer; background: transparent; border: none; border-radius: var(--radius); color: inherit; text-align: left; transition: background-color var(--dur-1) ease; }
   .svc-expand[disabled] { cursor: default; }
-  .svc-expand .svc-caret { grid-row: 1 / 3; grid-column: 1; align-self: center; color: var(--text-3); font-size: 11px; }
+  .svc-expand .svc-caret { grid-row: 1 / 3; grid-column: 1; align-self: center; display: inline-flex; color: var(--text-3); }
   .svc-expand .svc-caret.svc-caret-disabled { opacity: 0.3; }
   .svc-expand .svc-name-line { grid-row: 1; grid-column: 2; display: flex; align-items: baseline; gap: 8px; }
   .svc-expand .svc-name { font-size: 14px; font-weight: 600; color: var(--text); }
@@ -4307,7 +4332,7 @@ const PANEL_HTML = `<!DOCTYPE html>
      Firefox/Safari, so long entries would wrap inside the popup. */
   .rhp { position: relative; }
   .rhp-trigger { height: 28px; background: var(--surface-1); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0 28px 0 10px; font-size: 12px; cursor: pointer; min-width: 260px; max-width: 480px; text-align: left; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color var(--dur-1) ease; }
-  .rhp-trigger::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+  .rhp-trigger::after { content: ''; position: absolute; right: 9px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); background: var(--text-3); -webkit-mask: ${iconMask('chevronDown')} center / contain no-repeat; mask: ${iconMask('chevronDown')} center / contain no-repeat; pointer-events: none; }
   .rhp-popup { position: absolute; top: calc(100% + 4px); left: 0; background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: 4px; max-height: 360px; overflow-y: auto; z-index: 1000; min-width: 100%; box-shadow: var(--shadow-pop); transform-origin: top left; animation: fgc-pop var(--dur-2) var(--ease-out); }
   .rhp-option { padding: 6px 8px; font-size: 12px; color: var(--text-2); cursor: pointer; white-space: nowrap; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
   .rhp-option.active { background: var(--surface-3); color: var(--text); }
@@ -4330,7 +4355,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .step { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--border); color: var(--text-3); white-space: nowrap; font-weight: 500; }
   .step.active { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
   .step.done { color: var(--text-2); }
-  .step.done::before { content: '✓'; color: var(--ok); margin-right: 6px; font-weight: 600; }
+  .step.done::before { content: ''; width: 12px; height: 12px; margin-right: 5px; background: var(--ok); -webkit-mask: ${iconMask('check')} center / contain no-repeat; mask: ${iconMask('check')} center / contain no-repeat; }
   .step.waiting { color: var(--warn-text); border-color: var(--warn-border); }
   .step-arrow { color: var(--text-4); }
 
@@ -4341,6 +4366,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .status-strip.err  { color: var(--danger-text); }
   .status-strip.info { color: var(--text-2); }
   .status-strip .strip-primary   { font-weight: 500; }
+  .status-strip .strip-dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
   .status-strip .strip-secondary { margin-left: auto; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   @media (hover: hover) and (pointer: fine) {
     .status-strip:hover { background: var(--surface-2); }
@@ -4393,7 +4419,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   .lenovo-drop .lenovo-time { color: var(--text-3); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .lenovo-drop .lenovo-collected { height: 22px; font-size: 11px; padding: 0 8px; background: transparent; border: 1px solid var(--border-strong); color: var(--text-2); border-radius: var(--radius-sm); cursor: pointer; }
   .lenovo-drop .lenovo-collected:disabled { opacity: 0.4; cursor: not-allowed; }
-  .lenovo-drop .lenovo-go { color: var(--text-3); text-decoration: none; padding: 0 4px; font-size: 12px; }
+  .lenovo-drop .lenovo-go { display: inline-flex; color: var(--text-3); text-decoration: none; padding: 0 4px; }
   @media (hover: hover) and (pointer: fine) {
     .lenovo-drop:hover { background: var(--surface-2); }
     .lenovo-drop .lenovo-title:hover { text-decoration: underline; text-decoration-color: var(--text-3); }
@@ -4403,7 +4429,7 @@ const PANEL_HTML = `<!DOCTYPE html>
 
   .available-drawer { margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .available-drawer .drawer-head { width: 100%; text-align: left; height: 38px; padding: 0 14px; background: transparent; border: none; border-radius: var(--radius-lg); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: color var(--dur-1) ease; }
-  .available-drawer .drawer-head .caret { display: inline-block; width: 12px; color: var(--text-3); }
+  .available-drawer .drawer-head .caret { display: inline-flex; color: var(--text-3); }
   .available-drawer .drawer-body { padding: 0 12px 12px; }
   /* display:grid above outranks the UA [hidden] rule on specificity, so
      restate it or the collapsed drawer stays visible. */
@@ -4528,7 +4554,8 @@ const PANEL_HTML = `<!DOCTYPE html>
   .disc-subtab-count { color: var(--text-3); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
   .disc-subtab.active .disc-subtab-count { color: var(--text-2); }
   .disc-tab-empty { padding: 40px 16px; text-align: center; color: var(--text-3); font-size: 13px; }
-  .disc-tab-empty-icon { font-size: 24px; display: block; margin-bottom: 8px; opacity: 0.5; }
+  .disc-tab-empty-icon { display: flex; justify-content: center; margin-bottom: 8px; color: var(--ok); }
+  .disc-tab-empty-icon .icon { width: 20px; height: 20px; }
   .disc-actions { display: flex; gap: 4px; align-items: center; }
   .disc-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; background: transparent; color: var(--text-3); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; padding: 0; font-size: 12px; line-height: 1; transition: background-color var(--dur-1) ease, color var(--dur-1) ease, border-color var(--dur-1) ease, transform var(--dur-1) var(--ease-out); }
   .disc-action-btn:active:not(:disabled) { transform: scale(0.94); }
@@ -4648,7 +4675,7 @@ const PANEL_HTML = `<!DOCTYPE html>
       <a class="update-pill" id="updatePill" style="display:none" target="_blank" rel="noopener" onclick="return openSiteUrl(this)" title="Click to see the release notes">Update available</a>
       <button class="btn btn-check-all sessions-only" onclick="checkAll()" id="btnCheckAll">Check All Sessions</button>
       <button class="btn btn-show-browser sessions-only" onclick="toggleBrowserView()" id="btnShowBrowser" title="Open the live browser view via noVNC — useful for diagnosing card-click failures or peeking at what a script is doing.">Show browser</button>
-      <button class="btn btn-popout-browser sessions-only" onclick="popoutBrowser()" id="btnPopoutBrowser" title="Open the noVNC view in a new tab for full-screen viewing.">Pop out ↗</button>
+      <button class="btn btn-popout-browser sessions-only" onclick="popoutBrowser()" id="btnPopoutBrowser" title="Open the noVNC view in a new tab for full-screen viewing.">Pop out ${ICONS.external}</button>
       <button class="btn btn-run" onclick="runAll()" id="btnRunAll">Run Now</button>
     </div>
   </div>
@@ -4664,7 +4691,7 @@ const PANEL_HTML = `<!DOCTYPE html>
   <div class="sessions-only" id="steamRedeemInfo" style="display:none; margin-top: 10px;"></div>
   <div class="sessions-only" id="activeSession" style="display:none"></div>
   <div class="compact-sessions sessions-only" id="compactSessions" onclick="toggleSessionsCollapsed()" title="Click to expand session details"></div>
-  <button class="header-collapse sessions-only" id="btnHeaderCollapse" onclick="toggleSessionsCollapsed()" title="Collapse session details" aria-label="Collapse session details">▴</button>
+  <button class="header-collapse sessions-only" id="btnHeaderCollapse" onclick="toggleSessionsCollapsed()" title="Collapse session details" aria-label="Collapse session details">${ICONS.chevronUp}</button>
 </div>
 <div class="main-area" id="mainArea">
   <div class="tab-panel" data-panel="sessions">
@@ -4727,7 +4754,7 @@ const PANEL_HTML = `<!DOCTYPE html>
     <div class="disc-head">
       <div>
         <h3>Discoveries</h3>
-        <div class="disc-sub">Everything fgc has visibility on — direct storefront watchers (IndieGala, PSN, Xbox, Fanatical, Humble, Lenovo, Ubisoft) alongside community aggregators (<a href="https://www.gamerpower.com/" onclick="return openSiteUrl(this)" target="_blank" rel="noopener">gamerpower.com</a>, <a href="https://www.reddit.com/r/FreeGameFindings/" onclick="return openSiteUrl(this)" target="_blank" rel="noopener">r/FreeGameFindings</a>), cross-source deduped so each game appears once with primary-source URL + "+" pills showing where else it was found. <b>AUTO</b>/<b>SKIP</b>/<b>NOTIFY</b>/<b>MANUAL</b>/<b>CLAIMED</b>/<b>EXPIRED</b> badges tell you what the next run will do. Hover a row's 🚫 or ✓ to dismiss or mark as manually-claimed; ↺ undoes.</div>
+        <div class="disc-sub">Everything fgc has visibility on — direct storefront watchers (IndieGala, PSN, Xbox, Fanatical, Humble, Lenovo, Ubisoft) alongside community aggregators (<a href="https://www.gamerpower.com/" onclick="return openSiteUrl(this)" target="_blank" rel="noopener">gamerpower.com</a>, <a href="https://www.reddit.com/r/FreeGameFindings/" onclick="return openSiteUrl(this)" target="_blank" rel="noopener">r/FreeGameFindings</a>), cross-source deduped so each game appears once with primary-source URL + "+" pills showing where else it was found. <b>AUTO</b>/<b>SKIP</b>/<b>NOTIFY</b>/<b>MANUAL</b>/<b>CLAIMED</b>/<b>EXPIRED</b> badges tell you what the next run will do. Use a row's actions to ignore it or mark it as manually claimed; Undo restores it.</div>
       </div>
       <button class="disc-refresh-btn" id="btnDiscRefresh" onclick="renderDiscoveriesTab(true)">Refresh</button>
     </div>
@@ -4745,7 +4772,7 @@ const PANEL_HTML = `<!DOCTYPE html>
         </select>
       </label>
       <label class="disc-filter-label"><input type="checkbox" id="discHideClaimed" checked onchange="onDiscFilterChange()"> Hide claimed</label>
-      <label class="disc-filter-label" title="Hides both items you dismissed (🚫) and items the SKIP forecast says your settings will filter at run time."><input type="checkbox" id="discHideIgnored" checked onchange="onDiscFilterChange()"> Hide ignored / skipped</label>
+      <label class="disc-filter-label" title="Hides both items you ignored and items the SKIP forecast says your settings will filter at run time."><input type="checkbox" id="discHideIgnored" checked onchange="onDiscFilterChange()"> Hide ignored / skipped</label>
       <label class="disc-filter-label" title="Hides in-game cosmetics and DLC (outfits, skins, packs, currency, GPU/points rewards) — these aren't standalone free games. Matches the title against a keyword list."><input type="checkbox" id="discHideRewards" checked onchange="onDiscFilterChange()"> Hide rewards / DLC</label>
       <label class="disc-filter-label" title="Hides items whose end date is in the past. Aggregators sometimes take a day or two to remove ended promos — this checkbox drops them from view without ignoring them permanently."><input type="checkbox" id="discHideExpired" checked onchange="onDiscFilterChange()"> Hide expired</label>
       <span class="disc-filter-spacer"></span>
@@ -5066,7 +5093,7 @@ window.addEventListener('beforeunload', e => {
 //
 // Filter state (search / min-price / hide-claimed / hide-ignored) persists
 // in localStorage so it survives panel reloads. Per-row actions
-// (🚫 Ignore / ✓ Mark claimed / ↺ Undo) POST to /api/discoveries/mark
+// (Ignore / Mark claimed / Undo) POST to /api/discoveries/mark
 // and /unmark, then re-render with the cached data + the optimistic
 // state update.
 let discCache = null;
@@ -5212,7 +5239,7 @@ function discPassesFilters(it, filters) {
   if (filters.hideClaimed && it.coverage.state === 'claimed') return { pass: false, reason: 'claimed' };
   // SKIP rolls into the "hide ignored" bucket — both are "you've already
   // decided not to claim this" from the user's POV. SKIP is implicit
-  // (set by your settings); IGNORED is explicit (you clicked 🚫). Same
+  // (set by your settings); IGNORED is explicit (you clicked Ignore). Same
   // outcome, same hiding rule.
   if (filters.hideIgnored && (it.coverage.state === 'ignored' || it.coverage.state === 'skip')) return { pass: false, reason: 'ignored' };
   // Never hide an item the user explicitly marked as manually-claimed —
@@ -5328,7 +5355,7 @@ function discApplyAndRender() {
   const tabItems = discActiveTab === 'all' ? visible : (bucket[discActiveTab] || []);
   if (tabItems.length === 0) {
     body.innerHTML = '<div class="disc-tab-empty">' +
-      '<span class="disc-tab-empty-icon">✓</span>' +
+      '<span class="disc-tab-empty-icon">' + ICONS.check + '</span>' +
       'All clear in ' + escapeHtml(discActiveTab === 'all' ? 'every tab' : (DISC_TAB_LABELS[discActiveTab] || discActiveTab)) +
       ' — nothing needs your attention here.' +
     '</div>';
@@ -5412,11 +5439,11 @@ function discRenderItem(it) {
   let actions;
   if (it.userState) {
     actions =
-      '<button class="disc-action-btn" title="Undo — restore this item to its automatic state" data-disc-act="unmark" data-key="' + keyAttr + '">↺</button>';
+      '<button class="disc-action-btn" title="Undo — restore this item to its automatic state" aria-label="Undo" data-disc-act="unmark" data-key="' + keyAttr + '">' + ICONS.undo + '</button>';
   } else {
     actions =
-      '<button class="disc-action-btn ok" title="Mark as manually-claimed by you" data-disc-act="mark" data-key="' + keyAttr + '" data-status="manually-claimed" data-title="' + titleAttr + '" data-url="' + escapeHtml(it.url || '') + '">✓</button>' +
-      '<button class="disc-action-btn danger" title="Ignore — dismiss this row" data-disc-act="mark" data-key="' + keyAttr + '" data-status="ignored" data-title="' + titleAttr + '">🚫</button>';
+      '<button class="disc-action-btn ok" title="Mark as manually-claimed by you" aria-label="Mark as claimed" data-disc-act="mark" data-key="' + keyAttr + '" data-status="manually-claimed" data-title="' + titleAttr + '" data-url="' + escapeHtml(it.url || '') + '">' + ICONS.check + '</button>' +
+      '<button class="disc-action-btn danger" title="Ignore — dismiss this row" aria-label="Ignore" data-disc-act="mark" data-key="' + keyAttr + '" data-status="ignored" data-title="' + titleAttr + '">' + ICONS.ban + '</button>';
   }
   const dimmed = it.userState ? ' user-marked' : '';
   const expiredClass = it.coverage.state === 'expired' ? ' expired-item' : '';
@@ -6603,7 +6630,7 @@ async function toggleDiagnosticsFromSettings(enabled) {
 }
 
 // Build the HTML for one settings row. Help + env-var name live inside a
-// popover opened by the ⓘ button; Revert only renders when the field is
+// popover opened by the (i) button; Revert only renders when the field is
 // overridden relative to env/default.
 function fieldRow(path, label, extra) {
   if (!settingsData) return '';
@@ -6760,12 +6787,13 @@ const LINKED_ACTIVE = ${JSON.stringify(getLinkedActiveMap())};
 // any comment in this file. Even inside // single-line comments, Node
 // parses the surrounding PANEL_HTML template literal eagerly and crashes.
 const SERVICE_ROWS = ${JSON.stringify(getServiceRows())};
+const ICONS = ${JSON.stringify(ICONS)};
 
 function serviceRow(entry) {
   const active = isServiceActiveForUI(entry.id);
   const hasFields = entry.fields.length > 0;
   const open = active && openServices.has(entry.id) && hasFields;
-  const caret = open ? '▾' : '▸';
+  const caret = open ? ICONS.chevronDown : ICONS.chevronRight;
   const subtitleHtml = (open && entry.subtitle)
     ? '<div class="svc-subtitle">' + escapeHtml(entry.subtitle) + '</div>'
     : '';
@@ -6775,7 +6803,7 @@ function serviceRow(entry) {
   const expandable = active && hasFields;
   const onclick = expandable ? 'onclick="toggleServiceBody(\\'' + entry.id + '\\')"' : '';
   const countLabel = hasFields
-    ? '<span class="svc-count">' + entry.fields.length + ' setting' + (entry.fields.length === 1 ? '' : 's') + ' ' + (open ? '▾' : '▸') + '</span>'
+    ? '<span class="svc-count">' + entry.fields.length + ' setting' + (entry.fields.length === 1 ? '' : 's') + '</span>'
     : '';
   const versionLabel = entry.version ? '<span class="svc-version">v' + escapeHtml(entry.version) + '</span>' : '';
   return '<div class="svc-row' + (active ? '' : ' inactive') + (expandable ? ' expandable' : '') + '">' +
@@ -7518,7 +7546,7 @@ async function renderStatsTab() {
       activity.innerHTML = '<div class="stats-empty">No claims recorded yet. The activity log will populate after your first successful claim run.</div>';
     } else {
       activity.innerHTML = recent.map(a => {
-        // Same iframe-context handling as the Sessions card "↗" icon —
+        // Same iframe-context handling as the Sessions card external-link icon —
         // openSiteUrl() detects panel-inside-Organizr and navigates the
         // top tab to escape the sandbox restriction that blocks
         // cross-origin-isolated destinations (Epic, MS Rewards, Steam,
@@ -7922,7 +7950,7 @@ async function refreshRunHistoryList() {
       const isActive = at === logsHistorySelectedAt;
       html += '<div class="rhp-option' + (isActive ? ' active' : '') +
         '" data-at="' + escapeHtml(at) + '" onclick="selectRunHistoryOption(\\'' + escapeHtml(at).replace(/'/g, "\\'") + '\\')">' +
-        escapeHtml(label) + '</div>';
+        runStatusIcon(run) + ' ' + escapeHtml(label) + '</div>';
     });
     popup.innerHTML = html;
     // Update the trigger label too in case the currently-selected run was
@@ -7935,7 +7963,6 @@ function formatRunHistoryLabel(run) {
   // Short timestamp: "2026-05-09 07:30" — drop seconds + milliseconds.
   const ts = (run.at || '').slice(0, 16);
   const sum = run.summary || {};
-  const icon = run.status === 'success' ? '✓' : '✗';
   const dur = fmtRunDuration(run.durationSec);
   // One headline counter per row instead of all of them — pick the most
   // informative based on what was non-zero. Order: claimed, pts (MS),
@@ -7945,7 +7972,11 @@ function formatRunHistoryLabel(run) {
   else if (sum.pointsEarned) counter = ' — ' + sum.pointsEarned + ' pts';
   else if (sum.coins) counter = ' — ' + sum.coins + ' coins';
   else if (sum.alreadyOwned) counter = ' — ' + sum.alreadyOwned + ' owned';
-  return icon + ' ' + ts + ' (' + dur + ')' + counter;
+  return ts + ' (' + dur + ')' + counter;
+}
+
+function runStatusIcon(run) {
+  return run.status === 'success' ? ICONS.check : ICONS.x;
 }
 
 function syncRunHistoryTrigger() {
@@ -7956,7 +7987,8 @@ function syncRunHistoryTrigger() {
     return;
   }
   const run = runHistoryCache.find(r => r.at === logsHistorySelectedAt);
-  trig.textContent = run ? formatRunHistoryLabel(run) : logsHistorySelectedAt;
+  if (run) trig.innerHTML = runStatusIcon(run) + ' ' + escapeHtml(formatRunHistoryLabel(run));
+  else trig.textContent = logsHistorySelectedAt;
 }
 
 function toggleRunHistoryPicker(ev) {
@@ -8171,7 +8203,7 @@ function renderNotificationsSection() {
   }
   const rows = visible.map((e, idx) => {
     const isOpen = idx < DEFAULT_OPEN_TOP || _notifOpenSet.has(idx);
-    const chevron = isOpen ? '\\u25be' : '\\u25b8'; // ▾ / ▸
+    const chevron = isOpen ? ICONS.chevronDown : ICONS.chevronRight;
     const statusClass = e.status === 'error' ? 'ar-state-closed' : (e.status === 'buffered' ? 'ar-state' : 'ar-state-open');
     const statusPill = '<span class="ar-state ' + statusClass + '">' + escapeHtml(String(e.status || '?')) + '</span>';
     const kindPill = '<span class="ar-state">' + escapeHtml(String(e.kind || '?')) + '</span>';
@@ -8475,9 +8507,10 @@ function render() {
   let stripSecondary = secondaryParts.join(' · ');
   let stripKind = 'info';
   let stripText = null;
+  const STRIP_DOT = '<span class="strip-dot"></span>';
   if (state.startupAutoCheck) {
     stripKind = 'warn';
-    stripText = '⏳ Startup: checking sessions (' + state.startupAutoCheck.current + '/' + state.startupAutoCheck.total + ') — ' + state.startupAutoCheck.siteName + '…';
+    stripText = STRIP_DOT + 'Startup: checking sessions (' + state.startupAutoCheck.current + '/' + state.startupAutoCheck.total + ') — ' + state.startupAutoCheck.siteName + '…';
     stripSecondary = '';
   } else if (state.activeBrowser) {
     stripText = null; // activeSession row owns this state
@@ -8488,19 +8521,19 @@ function render() {
     // 'scheduler-ms' (with an optional ':site+site' suffix), and the panel's
     // per-card Run uses 'panel:<id>'. Treat any prefix as the run kind.
     const src = (state.runSource && /^scheduler/.test(state.runSource)) ? 'scheduler' : 'manual';
-    stripText = '● Run in progress (' + src + ')…';
+    stripText = STRIP_DOT + 'Run in progress (' + src + ')…';
   } else if (activeSites.some(s => s.status === 'not_logged_in')) {
     stripKind = 'err';
     const missing = activeSites.filter(s => s.status === 'not_logged_in').map(s => s.name).join(', ');
-    stripText = '● Login needed for: ' + missing;
+    stripText = STRIP_DOT + 'Login needed for: ' + missing;
   } else if (state.allLoggedIn && totalCount > 0) {
     const label = totalCount === 1 ? 'session' : 'sessions';
     if (state.runStatus === 'finished') {
       stripKind = 'warn';
-      stripText = '● All ' + totalCount + ' ' + label + ' OK · last run had errors — check Logs';
+      stripText = STRIP_DOT + 'All ' + totalCount + ' ' + label + ' OK · last run had errors — check Logs';
     } else {
       stripKind = 'ok';
-      stripText = '● All ' + totalCount + ' ' + label + ' OK';
+      stripText = STRIP_DOT + 'All ' + totalCount + ' ' + label + ' OK';
     }
   } else if (totalCount > 0) {
     stripKind = 'info';
@@ -8518,16 +8551,16 @@ function render() {
   }
 
   // Compact session row — replaces the full cards strip when collapsed.
-  // One mini-card per active service: name + status glyph (✓ / ✕ / ? / !).
+  // One mini-card per active service: name + status icon.
   const compact = document.getElementById('compactSessions');
   if (compact) {
     if (sessionsCollapsed) {
       compact.classList.add('shown');
       const glyphFor = s =>
-        s.status === 'logged_in'      ? '✓' :
-        s.status === 'not_logged_in'  ? '✕' :
-        s.status === 'error'          ? '!' :
-                                        '?';
+        s.status === 'logged_in'      ? ICONS.check :
+        s.status === 'not_logged_in'  ? ICONS.x :
+        s.status === 'error'          ? ICONS.alertCircle :
+                                        ICONS.help;
       compact.innerHTML = activeSites.map(s =>
         '<span class="mini-card ' + s.status + '" title="' + s.name + ': ' + s.status.replace('_', ' ') + '">' +
           escapeHtml(s.name) +
@@ -8541,7 +8574,7 @@ function render() {
   }
   const btnHeaderCollapse = document.getElementById('btnHeaderCollapse');
   if (btnHeaderCollapse) {
-    btnHeaderCollapse.textContent = sessionsCollapsed ? '▾' : '▴';
+    btnHeaderCollapse.innerHTML = sessionsCollapsed ? ICONS.chevronDown : ICONS.chevronUp;
     const t = sessionsCollapsed ? 'Expand session details' : 'Collapse session details';
     btnHeaderCollapse.title = t;
     btnHeaderCollapse.setAttribute('aria-label', t);
@@ -8557,7 +8590,7 @@ function render() {
         ? ' · started ' + formatTimestamp(state.captchaPending.since, 'relative')
         : '';
       captchaBanner.innerHTML =
-        '<span class="cb-icon">⚠</span>' +
+        '<span class="cb-icon">' + ICONS.alert + '</span>' +
         '<span class="cb-text">' +
           escapeHtml(state.captchaPending.service) + ' captcha — ' +
           escapeHtml(state.captchaPending.label) + since +
@@ -8596,7 +8629,7 @@ function render() {
         ? 'One-shot mode — claim run in progress, container will exit when it finishes'
         : 'One-shot mode active (RUN_ON_STARTUP=2) — container will exit after the next claim run';
       headlessBanner.innerHTML =
-        '<span class="hb-icon">⚠</span>' +
+        '<span class="hb-icon">' + ICONS.alert + '</span>' +
         '<span class="hb-text">' + escapeHtml(headline) +
           '<small>To revert: edit data/config.json and remove scheduler.runOnStartup, or change Settings → Schedule before the run completes. The panel will be unreachable until something restarts the container.</small>' +
         '</span>';
@@ -8619,7 +8652,7 @@ function render() {
       diagBanner.style.display = 'flex';
       const summary = (p.errorClass || 'Error') + ': ' + (p.message || '').slice(0, 120);
       diagBanner.innerHTML =
-        '<span class="db-icon">⚙</span>' +
+        '<span class="db-icon">' + ICONS.alertCircle + '</span>' +
         '<span class="db-text">Encountered an error in <b>' + escapeHtml(p.script || 'unknown') + '</b>. Share to help improve the project?' +
           '<small>' + escapeHtml(summary) + '</small>' +
         '</span>' +
@@ -8659,7 +8692,7 @@ function render() {
       ? '<button class="btn btn-check" onclick="checkSite(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + '>Check</button>'
       : '<button class="btn btn-login" onclick="launchSite(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + '>Login</button>';
     const reloginIcon = isLoggedIn
-      ? '<button class="site-card-relogin" onclick="confirmRelogin(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Change account / force re-login" aria-label="Change account">↻</button>'
+      ? '<button class="site-card-relogin" onclick="confirmRelogin(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Change account / force re-login" aria-label="Change account">' + ICONS.refresh + '</button>'
       : '';
     // Site-link target needs both target="_blank" (open in new tab when
     // the panel is at top-level) AND target="_top" (navigate the parent
@@ -8672,7 +8705,7 @@ function render() {
     // tagged uses an onclick handler that picks the right target at
     // click time based on whether we're framed.
     const extLinkIcon = s.siteUrl
-      ? '<a class="site-card-extlink" href="' + escapeHtml(s.siteUrl) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open ' + escapeHtml(s.name) + ' (replaces tab if inside Organizr; middle-click for new tab)" aria-label="Open ' + escapeHtml(s.name) + '">↗</a>'
+      ? '<a class="site-card-extlink" href="' + escapeHtml(s.siteUrl) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open ' + escapeHtml(s.name) + ' (replaces tab if inside Organizr; middle-click for new tab)" aria-label="Open ' + escapeHtml(s.name) + '">' + ICONS.external + '</a>'
       : '';
     return '<div class="site-card">' +
       '<div class="site-card-header">' +
@@ -8685,7 +8718,7 @@ function render() {
       '<div class="status ' + statusClass + '">' + statusText + '<span class="status-meta">' + lastRunText + '</span></div>' +
       '<div class="card-actions">' +
         loginOrCheck +
-        '<button class="btn btn-cookie" onclick="openCookieModal(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Import cookies for this site (paste JSON or upload a file)">↑ Cookie</button>' +
+        '<button class="btn btn-cookie" onclick="openCookieModal(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Import cookies for this site (paste JSON or upload a file)">' + ICONS.upload + 'Cookie</button>' +
         '<button class="btn btn-run-single" onclick="runSite(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Run this service now">Run</button>' +
       '</div>' +
     '</div>';
@@ -8709,10 +8742,10 @@ function render() {
       const watcherCardsHtml = watchers.map(w => {
         const versionLabel = w.version ? '<div class="site-card-version">v' + escapeHtml(w.version) + '</div>' : '';
         const extLinkIcon = w.siteUrl
-          ? '<a class="site-card-extlink" href="' + escapeHtml(w.siteUrl) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open ' + escapeHtml(w.name) + ' (replaces tab if inside Organizr; middle-click for new tab)" aria-label="Open ' + escapeHtml(w.name) + '">↗</a>'
+          ? '<a class="site-card-extlink" href="' + escapeHtml(w.siteUrl) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open ' + escapeHtml(w.name) + ' (replaces tab if inside Organizr; middle-click for new tab)" aria-label="Open ' + escapeHtml(w.name) + '">' + ICONS.external + '</a>'
           : '';
         // Lenovo Gaming surfaces its tracked drops inline — status pill,
-        // title, countdown, "Got it" toggle, ↗ link per drop. Other
+        // title, countdown, "Got it" toggle, external link per drop. Other
         // watchers stay simple: just "Watch-only" + Run.
         let bodyHtml = '<div class="status">Watch-only</div>';
         if (w.id === 'lenovo-gaming') {
@@ -8742,13 +8775,13 @@ function render() {
               }
               const cleanTitle = d.title.replace(/^\((Coming Soon|Postponed|Ended|Expired|Restocked!?)\)\s*/i, '');
               // Title is a link to the drop page (clicking jumps to the
-              // collection site, same as the ↗ icon). Two clickable surfaces
+              // collection site, same as the external-link icon). Two clickable surfaces
               // for the same target — bigger touch area + clearer affordance.
               return '<div class="lenovo-drop">' +
                 '<span class="lenovo-pill ' + pillClass + '">' + escapeHtml(pillText) + '</span>' +
                 '<a class="lenovo-title" href="' + escapeHtml(d.url) + '" onclick="return openSiteUrl(this)" target="_blank" title="' + escapeHtml(d.title) + '">' + escapeHtml(cleanTitle) + '</a>' +
                 (timeText ? '<span class="lenovo-time">' + escapeHtml(timeText) + '</span>' : '') +
-                '<a class="lenovo-go" href="' + escapeHtml(d.url) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open drop page" aria-label="Open drop page">↗</a>' +
+                '<a class="lenovo-go" href="' + escapeHtml(d.url) + '" onclick="return openSiteUrl(this)" target="_blank" title="Open drop page" aria-label="Open drop page">' + ICONS.external + '</a>' +
                 '<button class="lenovo-collected" onclick="markLenovoCollected(\\'' + escapeHtml(d.id) + '\\')" title="Mark as collected (suppresses pre-claim notifications)">Got it</button>' +
               '</div>';
             }).join('');
@@ -8797,7 +8830,7 @@ function render() {
       ).join('');
       drawer.innerHTML =
         '<button class="drawer-head" onclick="toggleAvailableDrawer()" aria-expanded="' + expanded + '">' +
-          '<span class="caret">' + (expanded ? '▾' : '▸') + '</span> ' +
+          '<span class="caret">' + (expanded ? ICONS.chevronDown : ICONS.chevronRight) + '</span>' +
           inactiveCards.length + ' service' + (inactiveCards.length === 1 ? '' : 's') + ' available' +
         '</button>' +
         '<div class="drawer-body" ' + (expanded ? '' : 'hidden') + '>' + cardsHtml + '</div>';
@@ -9184,7 +9217,7 @@ async function submitCookies() {
 }
 
 // Change-accounts confirm — opens the Login flow for the site only
-// after the user confirms, so a stray click on ↻ next to a working
+// after the user confirms, so a stray click on the re-login icon next to a working
 // session doesn't drop them into a fresh browser cold-start.
 function confirmRelogin(siteId) {
   const site = state.sites.find(s => s.id === siteId);
@@ -11086,7 +11119,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // POST /api/diagnostics/delete — body { fingerprint }. Drops a single
-    // error from history. Used by the row 🗑 button in the Diagnostics tab.
+    // error from history. Used by the row delete button in the Diagnostics tab.
     if (req.method === 'POST' && req.url === '/api/diagnostics/delete') {
       try {
         await loadDiagnosticsDb();
