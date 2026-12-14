@@ -130,6 +130,17 @@ export function defaultAnchors(tokens) {
  * @param {Record<string, string>} anchors new anchor colors (partial ok)
  * @returns {Record<string, string>} token name → value
  */
+// WCAG relative luminance / contrast ratio of two hex colors.
+function luminance(hex) {
+  const lin = c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = parseHex(hex).map(lin);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
 export function deriveColors(tokens, anchors = {}) {
   const old = defaultAnchors(tokens);
   const neu = { ...old };
@@ -139,6 +150,14 @@ export function deriveColors(tokens, anchors = {}) {
   const same = k => old[k].toLowerCase() === neu[k].toLowerCase();
   const out = {};
   for (const t of tokens) {
+    // Label on solid danger buttons: whichever of the text and background
+    // anchors reads better on the danger color.
+    if (t.family === 'on-danger') {
+      out[t.name] = same('danger') && same('text') && same('bg')
+        ? t.value
+        : contrast(neu.text, neu.danger) >= contrast(neu.bg, neu.danger) ? neu.text : neu.bg;
+      continue;
+    }
     const rule = FAMILY_RULES[t.family];
     // Families that don't follow anchors (overlays) keep their value.
     if (!rule) {

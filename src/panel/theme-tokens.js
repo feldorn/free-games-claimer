@@ -108,6 +108,8 @@ export const COLOR_TOKENS = [
   { name: '--text-28', value: '#ffffff', family: 'text' },
   // on: dark text drawn on colored buttons/badges
   { name: '--on-1', value: '#1a1a2e', family: 'on' },
+  // label text on solid danger buttons (Stop, Login, active step)
+  { name: '--on-danger', value: '#ffffff', family: 'on-danger' },
   { name: '--on-2', value: '#1c2c4a', family: 'on' },
   { name: '--on-3', value: '#2c4068', family: 'on' },
   // accent: green accent: buttons, OK states, links (dark tints to light text)

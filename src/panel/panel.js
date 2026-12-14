@@ -256,7 +256,7 @@ ${THEME_ROOT_CSS}
   .login-box p { color: var(--text-8); margin-bottom: 24px; font-size: calc(14px * var(--font-scale)); }
   .login-box input { width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-5); background: var(--surface-8); color: var(--text-25); font-size: calc(14px * var(--font-scale)); margin-bottom: 16px; }
   .login-box input:disabled { opacity: 0.6; }
-  .login-box button { width: 100%; padding: 10px; border-radius: var(--radius-md); border: none; background: var(--danger-12); color: var(--text-28); font-size: calc(14px * var(--font-scale)); font-weight: 600; cursor: pointer; }
+  .login-box button { width: 100%; padding: 10px; border-radius: var(--radius-md); border: none; background: var(--danger-12); color: var(--on-danger); font-size: calc(14px * var(--font-scale)); font-weight: 600; cursor: pointer; }
   .login-box button:hover:not(:disabled) { background: var(--danger-11); }
   .login-box button:disabled { opacity: 0.6; cursor: not-allowed; }
   .error { color: var(--danger-12); font-size: calc(13px * var(--font-scale)); margin-bottom: 12px; min-height: 18px; }
@@ -3826,6 +3826,8 @@ const PANEL_HTML = `<!DOCTYPE html>
 <link rel="apple-touch-icon" sizes="192x192" href="${BASE_PATH}/assets/icon-192.png">
 <style>
 ${THEME_ROOT_CSS}
+  /* Links without their own rule: theme color instead of the browser default blue. */
+  a { color: var(--info-2); }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: var(--font-ui); background: var(--surface-8); color: var(--text-25); height: 100vh; display: flex; flex-direction: column; }
 
@@ -4434,7 +4436,7 @@ ${THEME_ROOT_CSS}
 
   .steps { display: flex; gap: 4px; align-items: center; font-size: calc(12px * var(--font-scale)); color: var(--text-8); margin-bottom: 10px; flex-wrap: wrap; }
   .step { padding: 4px 10px; border-radius: var(--radius-2xl); background: var(--surface-29); white-space: nowrap; }
-  .step.active { background: var(--danger-12); color: var(--text-28); }
+  .step.active { background: var(--danger-12); color: var(--on-danger); }
   .step.done { background: var(--accent-13); color: var(--on-1); }
   .step.waiting { background: var(--surface-32); color: var(--warn-12); }
   .step-arrow { color: var(--text-1); }
@@ -4523,7 +4525,7 @@ ${THEME_ROOT_CSS}
   .btn { border: none; border-radius: var(--radius-md); padding: 6px 14px; font-size: calc(13px * var(--font-scale)); cursor: pointer; font-weight: 500; transition: background 0.2s, transform 0.1s; }
   .btn:active { transform: scale(0.97); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-login { background: var(--danger-12); color: var(--text-28); }
+  .btn-login { background: var(--danger-12); color: var(--on-danger); }
   .btn-login:hover:not(:disabled) { background: var(--danger-11); }
   .btn-check { background: var(--surface-39); color: var(--text-20); }
   .btn-check:hover:not(:disabled) { background: var(--surface-42); }
@@ -4538,7 +4540,7 @@ ${THEME_ROOT_CSS}
   .btn-run-single:hover:not(:disabled) { background: var(--accent-9); color: var(--accent-14); }
   .btn-run { background: var(--accent-13); color: var(--on-1); font-weight: 600; }
   .btn-run:hover:not(:disabled) { background: var(--accent-12); }
-  .btn-stop { background: var(--danger-12); color: var(--text-28); }
+  .btn-stop { background: var(--danger-12); color: var(--on-danger); }
   .btn-stop:hover:not(:disabled) { background: var(--danger-11); }
   .btn-verify { background: var(--accent-13); color: var(--on-1); font-weight: 600; }
   .btn-verify:hover:not(:disabled) { background: var(--accent-12); }

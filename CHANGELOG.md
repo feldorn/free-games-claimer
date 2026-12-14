@@ -8,12 +8,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 **Panel themes: Settings → Appearance.** The control panel's look is now a theme you can pick, adjust or write yourself.
 
-- **Pick a theme.** Each theme shows as a card with a small preview; click **Use** and the panel restyles at once. Two are built in: **Default** (the navy and teal look you have now, unchanged) and **Minimal dark** (neutral near-black greys with color only for status, palette by @thedavidweng from #204). The login page follows the theme too.
+- **Pick a theme.** Each theme shows as a card with a small preview; click **Use** and the panel restyles at once. Five are built in: **Default** (the navy and teal look you have now, unchanged), **Minimal dark** (neutral near-black greys with color only for status, palette by @thedavidweng from #204), **Daylight** (a light theme in GitHub Primer's colors), **Catppuccin Frappé** (soft slate-blue pastels) and **Gruvbox Material** (warm retro browns). The three open color schemes are MIT-licensed and credited in each theme's description. The login page follows the theme too.
 - **Make your own.** **Customize** any theme and change nine colors (background, text, borders, accent, danger, warning, info, secondary badges, title); every other shade (hover states, tinted banners, dim text) follows them, so even a light background works. You can also change the font, monospace font, text size and corner roundness, fine-tune any single color, or add custom CSS. The whole panel previews your changes as you go, and nothing is saved until **Save and use**.
 - **Or write CSS.** **New CSS theme**, or drop a `.css` file into `data/themes/`, to override any of the panel's colors, fonts and sizes (all now CSS custom properties) or add your own rules.
 - **Safety net.** If a theme ever makes the panel hard to read, open the panel with `?theme=default` on the end of its address to get the default look for that visit, then switch back in Settings. Deleting the theme in use also returns to the default.
 
-Nothing changes unless you pick a theme: the default look is pixel-for-pixel the same as before. `PANEL_THEME` sets the theme from the environment. See [docs/THEMES.md](docs/THEMES.md) for the full guide and the list of tokens. Thanks @thedavidweng, whose redesign in #204 started this.
+Nothing changes unless you pick a theme: the default look is pixel-for-pixel the same as before, except a few links (the gamerpower.com / r/FreeGameFindings links on Discoveries and help links in Settings) that showed in the browser's default dark blue on navy; they now use the panel's light blue. `PANEL_THEME` sets the theme from the environment. See [docs/THEMES.md](docs/THEMES.md) for the full guide and the list of tokens. Thanks @thedavidweng, whose redesign in #204 started this.
 
 ---
 

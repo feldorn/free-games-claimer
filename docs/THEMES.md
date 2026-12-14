@@ -16,6 +16,9 @@ Built-in themes:
 |---|---|
 | **Default** | The original navy and teal. |
 | **Minimal dark** | Neutral near-black greys with color reserved for status. Palette by @thedavidweng (from PR #204). |
+| **Daylight** | A light theme in the colors of GitHub's Primer design system ([primer/primitives](https://github.com/primer/primitives), MIT). |
+| **Catppuccin Frappé** | Soft slate-blue pastels ([catppuccin/palette](https://github.com/catppuccin/palette), MIT). |
+| **Gruvbox Material** | Warm retro browns and muted earth tones ([sainnhe/gruvbox-material](https://github.com/sainnhe/gruvbox-material), MIT, based on morhetz/gruvbox). |
 
 **Reset to default** switches back to the original look.
 
@@ -81,6 +84,7 @@ custom property. The full list with default values is in
 | `--border-N` | Borders and dividers. `--border-8` is the most common. |
 | `--text-N` | Text, dimmest to brightest. `--text-25` is the main text. |
 | `--on-N` | Dark text on colored buttons and badges. |
+| `--on-danger` | Label text on solid red buttons (Stop, Login). |
 | `--accent-N` | Green accent, dark tints to light text. `--accent-13` is the main one. |
 | `--danger-N` | Red. `--danger-12` is the main one. |
 | `--warn-N` | Amber / yellow. `--warn-12` is the main one. |

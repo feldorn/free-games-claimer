@@ -2,7 +2,7 @@
 // Run with: node test/theme.js
 import assert from 'node:assert/strict';
 import { COLOR_TOKENS, themeRootCss } from '../src/panel/theme-tokens.js';
-import { deriveColors, defaultAnchors, rgbToOklch, parseHex, toHex, oklchToRgb } from '../src/panel/theme-derive.js';
+import { deriveColors, contrast, defaultAnchors, rgbToOklch, parseHex, toHex, oklchToRgb } from '../src/panel/theme-derive.js';
 import { buildThemeCss, sanitizeTheme, BUILTIN_THEMES } from '../src/panel/theme-store.js';
 
 let passed = 0;
@@ -110,6 +110,30 @@ t('buildThemeCss: fonts, scales, overrides, custom css', () => {
   assert.ok(css.includes('--radius-md: 0px;'));
   assert.ok(css.includes('--accent-13: #abcdef;'));
   assert.ok(css.trim().endsWith('.btn { text-transform: uppercase; }'));
+});
+
+t('built-in themes: readable text, status colors and button labels', () => {
+  for (const b of BUILTIN_THEMES.filter(x => x.id !== 'default')) {
+    const def = sanitizeTheme(b);
+    const c = { ...deriveColors(COLOR_TOKENS, def.anchors), ...def.overrides };
+    const bg = c['--surface-8'];
+    const need = (fg, back, min, what) => {
+      const r = contrast(c[fg], c[back] || back);
+      assert.ok(r >= min, `${b.id}: ${what} ${fg} on ${back} = ${r.toFixed(2)} < ${min}`);
+    };
+    need('--text-25', '--surface-8', 7, 'main text');
+    need('--text-12', '--surface-8', 4.5, 'dim text');
+    for (const k of ['--accent-13', '--danger-12', '--warn-12']) need(k, '--surface-8', 4.5, 'status text');
+    need('--on-1', '--accent-13', 4.5, 'accent button label');
+    need('--on-danger', '--danger-12', 4.5, 'danger button label');
+    assert.ok(bg);
+  }
+});
+
+t('--on-danger: default unchanged, follows the better anchor otherwise', () => {
+  assert.equal(deriveColors(COLOR_TOKENS, {})['--on-danger'], '#ffffff');
+  assert.equal(deriveColors(COLOR_TOKENS, { bg: '#ffffff', text: '#111111', danger: '#ff8080' })['--on-danger'], '#111111');
+  assert.equal(deriveColors(COLOR_TOKENS, { bg: '#ffffff', text: '#111111', danger: '#900000' })['--on-danger'], '#ffffff');
 });
 
 console.log(`\n${passed} passed`);

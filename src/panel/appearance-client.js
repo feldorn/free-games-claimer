@@ -38,6 +38,8 @@ const FAMILY_LABELS = {
   warn: 'Warning',
   info: 'Info',
   violet: 'Secondary badges',
+  'on-danger': 'Text on red buttons',
+  brand: 'Title',
   overlay: 'Overlays',
 };
 const CSS_TEMPLATE = `/* Hand-written theme. Anything here loads after the panel's own styles.
