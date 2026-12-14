@@ -108,6 +108,8 @@ export const COLOR_TOKENS = [
   { name: '--text-28', value: '#ffffff', family: 'text' },
   // on: dark text drawn on colored buttons/badges
   { name: '--on-1', value: '#1a1a2e', family: 'on' },
+  // 'logged in' / success status text (follows the accent unless a theme sets it)
+  { name: '--ok-text', value: '#4ecca3', family: 'ok' },
   // label text on solid danger buttons (Stop, Login, active step)
   { name: '--on-danger', value: '#ffffff', family: 'on-danger' },
   { name: '--on-2', value: '#1c2c4a', family: 'on' },

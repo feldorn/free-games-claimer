@@ -104,6 +104,7 @@ export const ANCHOR_TOKENS = {
   info: '--info-2',
   violet: '--violet-4',
   brand: '--brand',
+  ok: '--ok-text',
 };
 
 export const ANCHOR_LABELS = {
@@ -116,6 +117,7 @@ export const ANCHOR_LABELS = {
   info: 'Info',
   violet: 'Secondary badges',
   brand: 'Title',
+  ok: 'Status text (logged in, success)',
 };
 
 /** Default anchor hex values, read from the token list. */
@@ -150,6 +152,12 @@ export function deriveColors(tokens, anchors = {}) {
   const same = k => old[k].toLowerCase() === neu[k].toLowerCase();
   const out = {};
   for (const t of tokens) {
+    // Status text: its own color when the theme sets one, else the accent.
+    if (t.name === ANCHOR_TOKENS.ok) {
+      const own = anchors && anchors.ok && parseHex(anchors.ok);
+      out[t.name] = own ? toHex(own) : same('accent') ? t.value : neu.accent;
+      continue;
+    }
     // Label on solid danger buttons: whichever of the text and background
     // anchors reads better on the danger color.
     if (t.family === 'on-danger') {

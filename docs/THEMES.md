@@ -34,9 +34,10 @@ the theme that's in use also falls back to the default.
 Click **Customize** on any theme card. The whole panel previews your changes
 live; nothing is saved until **Save and use**.
 
-- **Colors.** Nine colors drive everything: background, text, borders,
-  accent (OK states, main buttons, links), danger (errors, logged out),
-  warning (pending, paused), info, secondary badges and the title. Every
+- **Colors.** Ten colors drive everything: background, text, borders,
+  accent (main buttons, links, OK marks), danger (errors, logged out),
+  warning (pending, paused), info, secondary badges, the title, and status
+  text ("Logged in as…", which follows the accent unless you set it). Every
   other shade (hover states, tinted banners, dim text, borders between
   rows) is worked out from these, so a light background turns the tinted
   banners light as well.
@@ -91,6 +92,7 @@ custom property. The full list with default values is in
 | `--info-N` | Light blue informational text. |
 | `--violet-N` | Purple secondary badges. |
 | `--brand` | The panel title. |
+| `--ok-text` | "Logged in" / success status text. |
 | `--overlay-aNN` | Black overlays behind modals (NN% opacity). |
 | `--font-ui`, `--font-mono` | Font stacks. |
 | `--font-scale` | Multiplies every font size (1 = normal). |

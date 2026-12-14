@@ -4,6 +4,19 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.1
+
+**The built-in themes look more different from each other.** In 2.13.0 every theme used a green accent, so they all leaned green. Now:
+
+- **Daylight** uses blue for buttons, links and the active tab, and keeps green for "Logged in" status text.
+- **Catppuccin Frappé** uses mauve for buttons and accents, with green status text.
+- **Minimal dark** shows the session status lines in grey, with green kept for the dots and buttons, closer to @thedavidweng's original design.
+- **Gruvbox Material** stays warm green.
+
+Status text ("Logged in as…", cookie-import success) now has its own color, **Status text** in the theme editor. It follows the accent unless a theme sets it, so the Default theme and your own themes look exactly as before.
+
+---
+
 ## What's new in 2.13.0
 
 **Panel themes: Settings → Appearance.** The control panel's look is now a theme you can pick, adjust or write yourself.

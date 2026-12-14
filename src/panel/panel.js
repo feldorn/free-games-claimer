@@ -4509,7 +4509,7 @@ ${THEME_ROOT_CSS}
   .site-card .name { font-weight: 600; font-size: calc(14px * var(--font-scale)); }
   .site-card-version { margin-left: auto; font-size: calc(10px * var(--font-scale)); color: var(--text-7); font-weight: 400; letter-spacing: 0.04em; line-height: 1; }
   .site-card .status { font-size: calc(12px * var(--font-scale)); color: var(--text-8); flex: 1; }
-  .site-card .status.logged-in { color: var(--accent-13); }
+  .site-card .status.logged-in { color: var(--ok-text); }
   .site-card .status.not-logged-in { color: var(--danger-12); }
   .site-card .status.checking { color: var(--warn-12); }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
@@ -4632,7 +4632,7 @@ ${THEME_ROOT_CSS}
   .cookie-modal-msg { font-size: calc(12px * var(--font-scale)); margin-top: 10px; min-height: 16px; }
   .cookie-modal-msg.info  { color: var(--text-12); }
   .cookie-modal-msg.error { color: var(--danger-12); }
-  .cookie-modal-msg.success { color: var(--accent-13); }
+  .cookie-modal-msg.success { color: var(--ok-text); }
   .cookie-modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .cookie-modal-actions .btn { font-size: calc(13px * var(--font-scale)); padding: 8px 14px; }
   /* Change-accounts confirm — small, two-button modal. */

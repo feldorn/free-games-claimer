@@ -38,6 +38,7 @@ const FAMILY_LABELS = {
   warn: 'Warning',
   info: 'Info',
   violet: 'Secondary badges',
+  ok: 'Status text',
   'on-danger': 'Text on red buttons',
   brand: 'Title',
   overlay: 'Overlays',
@@ -235,6 +236,8 @@ function editorHtml() {
   }
   const d = draft.def;
   const anchors = { ...DEFAULT_ANCHORS, ...d.anchors };
+  // Unset status text follows the accent.
+  if (!('ok' in d.anchors)) anchors.ok = anchors.accent;
   const colors = Object.keys(ANCHOR_LABELS).map(k => colorRow(k, ANCHOR_LABELS[k], anchors[k], !(k in d.anchors) || d.anchors[k] === DEFAULT_ANCHORS[k], 'anchor-reset')).join('');
   const overrideCount = Object.keys(d.overrides).length;
   return head + nameRow +
@@ -347,12 +350,23 @@ function setAnchor(key, hex) {
   const rgb = parseHex(hex);
   if (!rgb) return false;
   const v = toHex(rgb);
-  if (v === DEFAULT_ANCHORS[key]) delete draft.def.anchors[key];
+  const base = key === 'ok' ? draft.def.anchors.accent || DEFAULT_ANCHORS.accent : DEFAULT_ANCHORS[key];
+  if (v === base) delete draft.def.anchors[key];
   else draft.def.anchors[key] = v;
   return true;
 }
 
 // Show/hide one anchor row's Reset button without re-rendering.
+// Status text with no color of its own shows (and follows) the accent.
+function syncOkRow() {
+  if ('ok' in draft.def.anchors) return;
+  const v = draft.def.anchors.accent || DEFAULT_ANCHORS.accent;
+  const sw = root.querySelector('[data-color="ok"]');
+  const hex = root.querySelector('[data-hex="ok"]');
+  if (sw) sw.value = v;
+  if (hex) hex.value = v;
+}
+
 function refreshAnchorRow(key) {
   const input = root.querySelector(`[data-color="${key}"]`);
   const row = input && input.closest('.ap-color-row');
@@ -409,6 +423,7 @@ function onInput(e) {
     const hex = root.querySelector(`[data-hex="${el.dataset.color}"]`);
     if (hex) hex.value = el.value;
     refreshAnchorRow(el.dataset.color);
+    syncOkRow();
     refreshAllColors();
     schedulePreview();
     return;
@@ -418,6 +433,7 @@ function onInput(e) {
       const sw = root.querySelector(`[data-color="${el.dataset.hex}"]`);
       if (sw) sw.value = toHex(parseHex(el.value));
       refreshAnchorRow(el.dataset.hex);
+      syncOkRow();
       refreshAllColors();
       schedulePreview();
     }

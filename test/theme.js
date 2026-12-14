@@ -41,7 +41,7 @@ t('no anchors (or the default anchors) reproduce the default theme exactly', () 
 t('changing one hue family leaves the others untouched', () => {
   const out = deriveColors(COLOR_TOKENS, { accent: '#3b82f6' });
   for (const x of COLOR_TOKENS) {
-    if (x.family === 'accent') continue;
+    if (x.family === 'accent' || x.family === 'ok') continue; // status text follows the accent
     assert.equal(out[x.name], x.value, x.name);
   }
   assert.equal(out['--accent-13'], '#3b82f6');
@@ -126,6 +126,10 @@ t('built-in themes: readable text, status colors and button labels', () => {
     for (const k of ['--accent-13', '--danger-12', '--warn-12']) need(k, '--surface-8', 4.5, 'status text');
     need('--on-1', '--accent-13', 4.5, 'accent button label');
     need('--on-danger', '--danger-12', 4.5, 'danger button label');
+    need('--ok-text', '--surface-8', 4.5, 'status text');
+    need('--accent-13', '--accent-5', 4.5, 'tinted button label');
+    need('--accent-13', '--accent-4', 4.5, 'tinted button label');
+    need('--accent-14', '--accent-9', 4.5, 'tinted button hover label');
     assert.ok(bg);
   }
 });
@@ -134,6 +138,12 @@ t('--on-danger: default unchanged, follows the better anchor otherwise', () => {
   assert.equal(deriveColors(COLOR_TOKENS, {})['--on-danger'], '#ffffff');
   assert.equal(deriveColors(COLOR_TOKENS, { bg: '#ffffff', text: '#111111', danger: '#ff8080' })['--on-danger'], '#111111');
   assert.equal(deriveColors(COLOR_TOKENS, { bg: '#ffffff', text: '#111111', danger: '#900000' })['--on-danger'], '#ffffff');
+});
+
+t('--ok-text follows the accent unless set', () => {
+  assert.equal(deriveColors(COLOR_TOKENS, {})['--ok-text'], '#4ecca3');
+  assert.equal(deriveColors(COLOR_TOKENS, { accent: '#0969da' })['--ok-text'], '#0969da');
+  assert.equal(deriveColors(COLOR_TOKENS, { accent: '#0969da', ok: '#1a7f37' })['--ok-text'], '#1a7f37');
 });
 
 console.log(`\n${passed} passed`);
