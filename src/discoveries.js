@@ -38,7 +38,7 @@ export const WATCHER_SOURCES = [
   { source: 'indiegala',      stateFile: 'indiegala-watch.json',      collectorKey: 'indiegala',      fallbackUrl: 'https://freebies.indiegala.com/' },
   { source: 'psn',            stateFile: 'psn-watch.json',            collectorKey: 'psn',            fallbackUrl: 'https://store.playstation.com/en-us/pages/deals' },
   { source: 'xbox',           stateFile: 'xbox-watch.json',           collectorKey: 'xbox',           fallbackUrl: 'https://www.xbox.com/en-US/live/free-play-days' },
-  { source: 'fanatical',      stateFile: 'fanatical-watch.json',      collectorKey: 'fanatical',      fallbackUrl: 'https://www.fanatical.com/en/free-games-keys' },
+  { source: 'fanatical',      stateFile: 'fanatical-watch.json',      collectorKey: 'fanatical',      fallbackUrl: 'https://www.fanatical.com/en/' },
   { source: 'humble-bundle',  stateFile: 'humble-bundle-watch.json',  collectorKey: 'humble-bundle',  fallbackUrl: 'https://www.humblebundle.com/store' },
   { source: 'lenovo-gaming',  stateFile: 'lenovo-gaming-watch.json',  collectorKey: 'lenovo-gaming', fallbackUrl: 'https://gaming.lenovo.com/game-key-drops' },
   { source: 'ubisoft',        stateFile: 'ubisoft-watch.json',        collectorKey: 'ubisoft',        fallbackUrl: 'https://store.ubisoft.com/us/free-games' },

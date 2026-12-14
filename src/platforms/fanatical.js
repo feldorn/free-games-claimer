@@ -3,29 +3,22 @@ import { datetime, notify, log, dataDir, handleSIGINT } from '#src/util.js';
 import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
+import { parseFanaticalPromotions } from '#src/fanatical-parse.js';
 
-// Watch-only Fanatical free-Steam-keys tracker. No login, no auto-claim
-// — loads fanatical.com/en/free-games-keys in a real browser (their
-// /api/products/* endpoints reject bare HTTP clients with 403, but a
-// Playwright browser carries the JS-injected headers/keys the API
-// requires), captures the API responses the page itself fires, and
-// diffs against a saved baseline. Pushes a notification on new free
-// items.
-//
-// Pattern matches humble-bundle.js: Cloudflare/anti-bot gating means
-// bare fetch isn't an option, but a real browser navigation works.
-// Fanatical's free-games page is a curated list (no need to filter
-// down a noisy general search like Humble), so once the API endpoint
-// is captured, every visible item should already be free; we still
-// price-filter as a defensive guard against API surface changes.
+// Watch-only Fanatical free-game tracker. No login, no auto-claim.
+// Loads a fanatical.com page in a real browser (their /api/* endpoints
+// reject bare HTTP clients with 403), reads the /api/all-promotions
+// response the page fires, and notifies on new no-purchase free games.
+// Spend-tier bonuses ("spend $15, get a free game") and coupons are not
+// reported. Parsing lives in src/fanatical-parse.js.
 //
 // Why watch-only: Fanatical's claim flow requires login + filling a
 // form per giveaway. The Steam key reveal lands in different DOM
-// positions across promo formats. Watching the public free-games
-// list and pushing a notification is the cheaper-to-maintain default;
-// upgrade to claim+redeem (writing entries with code + store:
-// 'steampowered.com' so the panel's Steam batch redeemer picks them
-// up) once the flow has been observed stable across multiple events.
+// positions across promo formats. Watching and pushing a notification
+// is the cheaper-to-maintain default; upgrade to claim+redeem (writing
+// entries with code + store: 'steampowered.com' so the panel's Steam
+// batch redeemer picks them up) once the flow has been observed stable
+// across multiple events.
 
 handleSIGINT();
 log.section(`Fanatical (v${siteVersion('fanatical')})`);
@@ -35,7 +28,10 @@ process.on('exit', code => {
   if (!code) log.summary(_summaryStats);
 });
 
-const URL_PAGE = cfg.fanatical_page_url || 'https://www.fanatical.com/en/free-games-keys'; // FANATICAL_PAGE_URL override
+// The old /en/free-games-keys page now shows Fanatical's not-found view.
+// The promotions API the watcher reads fires on every page, so the
+// homepage is the default; FANATICAL_PAGE_URL still overrides it.
+const URL_PAGE = cfg.fanatical_page_url || 'https://www.fanatical.com/en/';
 
 // Retry policy shared by this site's top-level navigations.
 const FANATICAL_NAV = { attempts: 2, backoffMs: 5000, gotoOpts: { waitUntil: 'domcontentloaded', timeout: 30000 }, siteId: 'fanatical' };
@@ -53,17 +49,8 @@ function saveState(state) {
 }
 
 let context, page;
-let captured = [];
-// Three counters so the "captured 0" path can give a useful reason
-// instead of always shouting "endpoint may need updating" — accurate
-// when the endpoint genuinely changed, misleading when Fanatical is
-// simply between giveaways. Declared at module scope so the post-try
-// diagnostic block can read them — `let` is block-scoped and the
-// earlier patch declared them inside the try, hence the ReferenceError
-// on real runs (fixed 2026-05-19).
-let apiResponses = 0;        // /api/all-promotions/* responses seen
-let freeProductsSeen = 0;    // total entries in freeProducts arrays
-let noSpendPromos = 0;       // entries with min_spend.USD == 0
+let promoJson = null; // last /api/all-promotions/* response body
+let pageNotFound = false; // the visited page rendered Fanatical's not-found view
 try {
   // headless:false — the container only ships full chrome, not the separate
   // chrome-headless-shell. Page renders into the unused VNC surface; we close
@@ -75,44 +62,21 @@ try {
   }));
   context.setDefaultTimeout(30000);
 
-  // Intercept any /api/ JSON response. Fanatical's exact freebie
-  // endpoint isn't public knowledge (the obvious /api/free-games-keys
-  // returns 404; /api/products/free returns "Request blocked"), so
-  // we cast a wide net and let the response interceptor catch
-  // whatever the SPA actually requests.
-  // The free-games data comes from /api/all-promotions/en (verified
-  // live: top-level `freeProducts` array, each entry a "promo tier"
-  // with min_spend per currency and a nested products[*].freegames[*]
-  // list of the items available at that tier). Tier with min_spend=0
-  // = no-purchase-required giveaway; higher tiers = free-with-spend.
-  // We track the no-purchase tier only — the others would require
-  // user interpretation that doesn't fit "we have new freebies".
-  // Counter vars live at module scope (declared above the try block)
-  // so the post-try diagnostic in captured===0 can read them.
+  // /api/all-promotions/<lang> carries the promo tiers (free game or
+  // coupon at a minimum spend). Bare HTTP clients get 403, so it is read
+  // from the page's own request. Parsing lives in src/fanatical-parse.js.
   page.on('response', async (resp) => {
     try {
       if (!/\/api\/all-promotions\//i.test(resp.url())) return;
       if (!resp.ok()) return;
-      apiResponses++;
-      const json = await resp.json();
-      const free = Array.isArray(json?.freeProducts) ? json.freeProducts : [];
-      freeProductsSeen += free.length;
-      for (const promo of free) {
-        const minUsd = Number(promo?.min_spend?.USD);
-        if (!Number.isFinite(minUsd) || minUsd > 0) continue;
-        noSpendPromos++;
-        const promoProducts = Array.isArray(promo?.products) ? promo.products : [];
-        for (const p of promoProducts) {
-          const freegames = Array.isArray(p?.freegames) ? p.freegames : [];
-          for (const fg of freegames) captured.push(fg);
-        }
-      }
+      promoJson = await resp.json();
     } catch { /* swallow per-response parse errors */ }
   });
 
   await gotoWithRetry(page, URL_PAGE, FANATICAL_NAV);
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(2000);
+  pageNotFound = await page.getByText(/Page not found/i).first().isVisible().catch(() => false);
 } catch (e) {
   log.warn(`Fanatical watch fetch failed: ${e.message.split('\n')[0]}`);
   try { if (context) await context.close(); } catch {}
@@ -121,46 +85,24 @@ try {
   try { if (context) await context.close(); } catch {}
 }
 
-log.status('API responses captured', captured.length);
-if (captured.length === 0) {
-  // Differentiate the three failure modes so the user can tell at a
-  // glance whether to investigate (endpoint changed) or just wait
-  // (Fanatical between giveaways).
-  if (apiResponses === 0) {
-    log.warn('Fanatical /api/all-promotions endpoint not observed — page may have changed where it loads data from');
-  } else if (freeProductsSeen === 0) {
-    log.info('Fanatical API responded but no promotions are active right now — nothing to claim');
-  } else if (noSpendPromos === 0) {
-    log.info(`Fanatical has ${freeProductsSeen} promotion${freeProductsSeen === 1 ? '' : 's'} active but all require a minimum spend (no no-purchase freebies currently)`);
-  } else {
-    log.info('Fanatical has a no-spend promotion active but no games are attached to it yet');
-  }
+if (pageNotFound) log.warn(`Fanatical shows "Page not found" for ${URL_PAGE}${cfg.fanatical_page_url ? ' (FANATICAL_PAGE_URL), remove the override' : ''}`);
+
+if (!promoJson) {
+  log.warn('Fanatical promotions API (/api/all-promotions) not observed, the site may have changed where it loads promotions from');
   process.exit(0);
 }
 
-// Build a {slug → product} map. Each captured item is already a
-// freegame from the no-spend tier. Filter to type === 'game' since
-// this collector exists to surface free Steam-key giveaways — comics
-// and books are also free here but firing a notification per comic
-// would be spam (Fanatical rotates comic freebies frequently).
-//
-// Fanatical's product page URL uses /en/game/<slug> for games. If
-// you want comics/books too, drop the type filter below.
-const products = new Map();
-for (const r of captured) {
-  if (!r || typeof r !== 'object') continue;
-  if (r.type && r.type !== 'game') continue;
-  const id = r.slug || r.sku || r._id || r.id;
-  const name = r.name || r.title || id;
-  if (!id || !name) continue;
-  const url = r.slug ? `https://www.fanatical.com/en/game/${r.slug}` : 'https://www.fanatical.com/en/free-games-keys';
-  // Note hint: drm tag (Steam, GOG, etc) so the user knows the platform.
-  const drm = Array.isArray(r.drm) ? r.drm.join(',') : (r.drm?.steam ? 'steam' : 'free');
-  if (!products.has(id)) products.set(id, { name, url, note: drm });
+const parsed = parseFanaticalPromotions(promoJson);
+log.status('Free games found', parsed.games.length);
+if (parsed.games.length === 0) {
+  if (parsed.promos === 0) log.info('No Fanatical promotions active right now');
+  else log.info(`Fanatical has ${parsed.promos} promotion${parsed.promos === 1 ? '' : 's'} active, no free game without a purchase`);
 }
 
-log.status('Free products on page', products.size);
+const products = new Map(parsed.games.map(g => [g.id, { name: g.name, url: g.url, note: g.note }]));
 
+
+const stateExisted = existsSync(STATE_FILE);
 const prev = loadState();
 const newEntries = [];
 const current = {};
@@ -170,8 +112,12 @@ for (const [id, info] of products) {
   if (!prev.products?.[id]) newEntries.push({ id, ...info });
 }
 
-const isFirstRun = Object.keys(prev.products || {}).length === 0;
-saveState({ products: current });
+// Baseline (no notification) only the very first time. An existing
+// state file with no products means earlier runs found nothing free, so
+// the first free game must notify (it was silently baselined before
+// v0.3). `baselined` keeps that explicit for later runs.
+const isFirstRun = !stateExisted && !prev.baselined && Object.keys(prev.products || {}).length === 0;
+saveState({ baselined: true, products: current });
 
 _summaryStats = {
   siteId: 'fanatical',
@@ -197,7 +143,7 @@ for (const e of newEntries) log.game(e.name, `new — ${e.note}`);
 
 // Plain-text body. Pushover strips HTML but auto-linkifies bare URLs;
 // keep one URL per line so they remain tappable on a phone.
-const subject = `Fanatical has ${newEntries.length} new free Steam key${newEntries.length === 1 ? '' : 's'} — claim manually`;
+const subject = `Fanatical has ${newEntries.length} new free game${newEntries.length === 1 ? '' : 's'}, claim manually`;
 log.info(subject);
 const lines = [subject];
 for (const e of newEntries) lines.push(`- ${e.name}: ${e.url}`);

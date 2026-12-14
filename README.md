@@ -37,7 +37,7 @@ Services are grouped by what they actually do.
 |---|---|
 | 🎮 [Ubisoft Connect](https://store.ubisoft.com/us/free-games) | Pings on new free-week promos *(opt-in)* |
 | 📦 [Humble Bundle](https://www.humblebundle.com/store) | Pings on new free items in the Humble store *(opt-in)* |
-| 🔑 [Fanatical](https://www.fanatical.com/en/free-games-keys) | Pings on new free Steam-key giveaways *(opt-in)* |
+| 🔑 [Fanatical](https://www.fanatical.com/en/) | Pings on new free games, no purchase required *(opt-in)* |
 | 🚀 [Lenovo Gaming Key Drops](https://gaming.lenovo.com/game-key-drops) | Tracks scheduled drops + fires push notifications **1h before / 5min before / at drop time** so you can land the queue before keys run out *(opt-in)* |
 | 🎲 [IndieGala](https://freebies.indiegala.com/) | Pings on new giveaways on IndieGala's public freebies page — a fast-rotating source of full-game DRM-free + Steam-key promos. Earlier + more precise than the GamerPower aggregator surfaces the same items. *(opt-in)* |
 | 🕹 [PlayStation Plus](https://store.playstation.com/en-us/pages/deals) | Notify-only tracker for PSN Plus / free-on-PSN promos — Sony's anti-bot fingerprinting on their storefront makes auto-claim infeasible, so this gives you the "action needed" ping to claim on your console. Backed by the GamerPower aggregator. *(opt-in)* |

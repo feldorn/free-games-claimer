@@ -857,16 +857,13 @@ export const SITES = [
   {
     id: 'fanatical',
     name: 'Fanatical',
-    version: '0.2',
-    subtitle: 'Watch-only: pings you when new free Steam keys appear at fanatical.com/en/free-games-keys. No login, no auto-claim — go grab manually. Scaffolded — Fanatical\'s API endpoint and product shape may need iteration over time.',
+    version: '0.3',
+    subtitle: 'Watch-only: pings you when Fanatical offers a free game with no purchase required (spend-tier bonuses and coupons are ignored). No login, no auto-claim, go grab it manually.',
     script: platformScript('fanatical'),
     claimOrder: 8,
     loginUrl: null,
-    // Fanatical removed the dedicated /en/free-games-keys landing page from
-    // their SPA routing (the URL still loads enough of the shell for the
-    // watcher script's API interception to work, but a browser visit shows
-    // their not-found view). /en/on-sale is the canonical deals surface
-    // per their sitemap; free items show at the top sorted by discount.
+    // Fanatical removed the /en/free-games-keys landing page (not-found
+    // view). /en/on-sale is the canonical deals surface per their sitemap.
     homeUrl: 'https://www.fanatical.com/en/on-sale',
     browserDir: null,
     contextOptions: null,
