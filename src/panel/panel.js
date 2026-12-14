@@ -13,6 +13,7 @@ import { fetchGamerPowerGiveaways, filterFor as filterGpFor, COLLECTOR_PATTERNS 
 import { fetchFGFPosts, filterFor as filterFgfFor, cleanTitle as fgfCleanTitle, COLLECTOR_TITLE_PATTERNS as FGF_COLLECTOR_PATTERNS } from '#src/freegamefindings.js';
 import { WATCHER_SOURCES, SOURCE_PRIORITY, loadAllWatcherProducts } from '#src/discoveries.js';
 import { themeRootCss } from '#src/panel/theme-tokens.js';
+import { listThemes, getTheme, themeCss, saveTheme, saveCssTheme, deleteTheme, THEME_ID_RE } from '#src/panel/theme-store.js';
 import { pollGithubReplies, getWatchState as getGithubWatchState, markIssueRead as markGithubIssueRead } from '#src/github-watch.js';
 
 const PANEL_PORT = Number(process.env.PANEL_PORT) || 7080;
@@ -229,6 +230,15 @@ function isAuthenticated(req) {
   return tokenValid(token);
 }
 
+// Active panel theme id, live-read so a Settings change applies without a
+// restart. Falls back to 'default' when the configured theme is missing.
+function activeThemeId() {
+  try {
+    const id = describeConfig().effective?.panel?.theme || 'default';
+    return getTheme(id) ? id : 'default';
+  } catch { return 'default'; }
+}
+
 // Default theme tokens, injected at the top of both stylesheets.
 const THEME_ROOT_CSS = themeRootCss();
 
@@ -242,7 +252,7 @@ ${THEME_ROOT_CSS}
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: var(--font-ui); background: var(--surface-8); color: var(--text-25); height: 100vh; display: flex; align-items: center; justify-content: center; }
   .login-box { background: var(--surface-16); padding: 40px; border-radius: var(--radius-2xl); border: 1px solid var(--border-5); width: 360px; text-align: center; }
-  .login-box h1 { color: var(--danger-12); margin-bottom: 8px; font-size: calc(22px * var(--font-scale)); }
+  .login-box h1 { color: var(--brand); margin-bottom: 8px; font-size: calc(22px * var(--font-scale)); }
   .login-box p { color: var(--text-8); margin-bottom: 24px; font-size: calc(14px * var(--font-scale)); }
   .login-box input { width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-5); background: var(--surface-8); color: var(--text-25); font-size: calc(14px * var(--font-scale)); margin-bottom: 16px; }
   .login-box input:disabled { opacity: 0.6; }
@@ -250,7 +260,19 @@ ${THEME_ROOT_CSS}
   .login-box button:hover:not(:disabled) { background: var(--danger-11); }
   .login-box button:disabled { opacity: 0.6; cursor: not-allowed; }
   .error { color: var(--danger-12); font-size: calc(13px * var(--font-scale)); margin-bottom: 12px; min-height: 18px; }
-</style></head><body>
+</style>
+<link rel="stylesheet" id="themeCss" href="${BASE_PATH}/theme.css">
+<script>
+  // ?theme=default skips the custom theme: the escape hatch when a theme
+  // makes the panel unreadable. No regex here (PANEL_HTML template escapes).
+  try {
+    if (new URLSearchParams(location.search).get('theme') === 'default') {
+      var tl = document.getElementById('themeCss');
+      if (tl) tl.remove();
+      document.documentElement.dataset.themeBypass = '1';
+    }
+  } catch (e) {}
+</script></head><body>
 <div class="login-box">
   <h1>Free Games Claimer</h1>
   <p>Enter the panel password to continue.</p>
@@ -3947,7 +3969,7 @@ ${THEME_ROOT_CSS}
   .diag-toolbar button.dt-clear { background: var(--danger-5); color: var(--danger-14); border-color: var(--danger-9); }
   .headless-banner .hb-text small { display: block; font-weight: 400; opacity: 0.85; margin-top: 2px; }
   .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-  .header h1 { font-size: calc(18px * var(--font-scale)); color: var(--danger-12); white-space: nowrap; }
+  .header h1 { font-size: calc(18px * var(--font-scale)); color: var(--brand); white-space: nowrap; }
   .header-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
   /* Update-available pill (issue #39). Subtle teal chip in the header
      actions area when a newer release is published; clicking opens the
@@ -4139,6 +4161,58 @@ ${THEME_ROOT_CSS}
   .setting-revert { background: transparent; border: 1px solid var(--border-8); border-radius: var(--radius-sm); padding: 5px 10px; color: var(--text-12); cursor: pointer; font-size: calc(11px * var(--font-scale)); white-space: nowrap; margin-top: 3px; }
   .setting-revert:hover:not(:disabled) { background: var(--surface-21); color: var(--text-25); border-color: var(--border-10); }
   .setting-revert:disabled { opacity: 0.25; cursor: not-allowed; }
+  /* Settings → Appearance (theme picker + editor, /ui/appearance.js). */
+  .ap-loading { color: var(--text-12); font-size: calc(13px * var(--font-scale)); }
+  .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .settings-pane > .ap-grid, #appearanceRoot > * { max-width: 760px; }
+  .ap-card { background: var(--surface-5); border: 1px solid var(--border-8); border-radius: var(--radius-lg); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .ap-card.active { border-color: var(--accent-13); }
+  .ap-card-name { font-size: calc(13px * var(--font-scale)); color: var(--text-25); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .ap-card-sub { font-size: calc(11px * var(--font-scale)); color: var(--text-12); line-height: 1.4; min-height: 2.8em; word-break: break-word; }
+  .ap-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .ap-card-actions .btn { padding: 4px 10px; font-size: calc(12px * var(--font-scale)); }
+  .ap-badge { font-size: calc(10px * var(--font-scale)); font-weight: 600; color: var(--accent-13); border: 1px solid var(--accent-8); border-radius: var(--radius-xl); padding: 1px 7px; }
+  .ap-swatch { height: 78px; border-radius: var(--radius-md); overflow: hidden; position: relative; border: 1px solid var(--border-8); }
+  .ap-swatch-css { display: flex; align-items: center; justify-content: center; color: var(--text-12); font-family: var(--font-mono); font-size: calc(13px * var(--font-scale)); background: var(--surface-2); }
+  .ap-sw-head { height: 16px; border-bottom: 2px solid transparent; }
+  .ap-sw-card { position: absolute; left: 10px; right: 10px; top: 26px; bottom: 10px; border: 1px solid transparent; border-radius: 4px; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ap-sw-line { display: block; height: 4px; width: 70%; border-radius: 2px; }
+  .ap-sw-line.short { width: 45%; }
+  .ap-sw-dots { display: flex; gap: 4px; margin-top: auto; }
+  .ap-sw-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  .ap-note { font-size: calc(12px * var(--font-scale)); color: var(--text-12); line-height: 1.5; margin: 0 0 18px; }
+  .ap-note code, .ap-field code, #appearanceRoot .setting-hint code { font-family: var(--font-mono); color: var(--text-21); word-break: break-all; }
+  .ap-note-warn { color: var(--warn-12); border: 1px solid var(--warn-8); background: var(--warn-3); padding: 8px 10px; border-radius: var(--radius-sm); }
+  .ap-colors { display: flex; flex-direction: column; gap: 6px; }
+  .ap-color-row { display: flex; align-items: center; gap: 8px; }
+  .ap-color-label { width: 220px; font-size: calc(13px * var(--font-scale)); color: var(--text-25); }
+  #appearanceRoot input[type="color"] { width: 38px; height: 28px; padding: 0 2px; border: 1px solid var(--border-8); border-radius: var(--radius-sm); background: var(--surface-5); cursor: pointer; }
+  #appearanceRoot .ap-hex { width: 92px; background: var(--surface-5); color: var(--text-25); border: 1px solid var(--border-8); border-radius: var(--radius-sm); padding: 5px 7px; font-family: var(--font-mono); font-size: calc(12px * var(--font-scale)); }
+  #appearanceRoot .setting-input input[type="text"] { width: 320px; }
+  #appearanceRoot .setting-input select + input[type="text"] { width: 240px; }
+  .ap-field { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+  .ap-field > label { width: 220px; flex-shrink: 0; font-size: calc(13px * var(--font-scale)); color: var(--text-25); }
+  .ap-field-block { display: block; margin-top: 14px; }
+  .ap-field-block > label { display: block; margin-bottom: 6px; }
+  #appearanceRoot input[type="range"] { width: 220px; accent-color: var(--accent-13); }
+  .ap-css { width: 100%; min-height: 120px; background: var(--surface-5); color: var(--text-25); border: 1px solid var(--border-8); border-radius: var(--radius-sm); padding: 8px 10px; font-family: var(--font-mono); font-size: calc(12px * var(--font-scale)); resize: vertical; }
+  .ap-css-full { min-height: 360px; }
+  .ap-css:focus, #appearanceRoot .ap-hex:focus { outline: none; border-color: var(--accent-13); }
+  .ap-all { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 4px 18px; }
+  .ap-fam { break-inside: avoid; margin-bottom: 10px; }
+  .ap-fam-head { font-size: calc(11px * var(--font-scale)); color: var(--text-12); text-transform: uppercase; letter-spacing: 0.06em; margin: 6px 0 4px; }
+  .ap-tok { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: calc(12px * var(--font-scale)); color: var(--text-14); }
+  .ap-tok code { font-family: var(--font-mono); min-width: 96px; }
+  .ap-tok.overridden code { color: var(--accent-13); }
+  .ap-tok-val { font-family: var(--font-mono); color: var(--text-12); }
+  .ap-tok-chip { width: 38px; height: 20px; border-radius: var(--radius-sm); border: 1px solid var(--border-8); display: inline-block; flex-shrink: 0; }
+  .ap-tok input[type="color"] { width: 38px !important; height: 22px !important; }
+  .ap-tok .setting-revert { margin-top: 0; padding: 2px 8px; }
+  @media (max-width: 640px) {
+    .ap-color-label, .ap-field > label { width: auto; flex: 1; }
+    .ap-field { flex-wrap: wrap; }
+    #appearanceRoot .setting-input input[type="text"], #appearanceRoot input[type="range"] { width: 100%; }
+  }
 
   /* Sensitive-field masking (feedback item #10). Apprise URLs embed
      bearer tokens (pover://USER_KEY@APP_KEY, ntfy://...auth/, etc.).
@@ -4604,6 +4678,19 @@ ${THEME_ROOT_CSS}
     .active-session .card-actions { width: 100%; justify-content: flex-end; }
   }
 </style>
+<link rel="stylesheet" id="themeCss" href="${BASE_PATH}/theme.css">
+<script>
+  // ?theme=default skips the custom theme: the escape hatch when a theme
+  // makes the panel unreadable. No regex here (PANEL_HTML template escapes).
+  try {
+    if (new URLSearchParams(location.search).get('theme') === 'default') {
+      var tl = document.getElementById('themeCss');
+      if (tl) tl.remove();
+      document.documentElement.dataset.themeBypass = '1';
+    }
+  } catch (e) {}
+</script>
+<script type="module" src="${BASE_PATH}/ui/appearance.js"></script>
 </head>
 <body data-tab="sessions">
 <div class="header">
@@ -4687,6 +4774,7 @@ ${THEME_ROOT_CSS}
         <button class="rail-btn"        data-section="notifications" onclick="selectSettingsSection('notifications')">Notifications</button>
         <button class="rail-btn"        data-section="services"      onclick="selectSettingsSection('services')">Services</button>
         <button class="rail-btn"        data-section="webui"         onclick="selectSettingsSection('webui')">Web UI Auth</button>
+        <button class="rail-btn"        data-section="appearance"    onclick="selectSettingsSection('appearance')">Appearance</button>
         <button class="rail-btn"        data-section="advanced"      onclick="selectSettingsSection('advanced')">Advanced</button>
         <div class="settings-rail-version" title="App version (from package.json)">v${APP_VERSION}</div>
       </nav>
@@ -6948,6 +7036,15 @@ function renderSchedulerSection() {
 function paintSettings() {
   const view = document.getElementById('settingsView');
   if (!view || !settingsData) return;
+
+  // Appearance is rendered by its own module (/ui/appearance.js) and saves
+  // through /api/themes, not the Save/Discard footer.
+  if (currentSettingsSection === 'appearance') {
+    view.innerHTML = '<div id="appearanceRoot"><div class="settings-pane-title">Appearance</div><div class="ap-loading">Loading themes…</div></div>';
+    updateSettingsFooter();
+    if (window.fgcAppearance) window.fgcAppearance.mount(document.getElementById('appearanceRoot'));
+    return;
+  }
 
   let html = '';
   if (currentSettingsSection === 'scheduler') {
@@ -9831,6 +9928,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Active theme stylesheet (Settings → Appearance). Public: the login
+    // page uses it too, and it carries only styling. Empty for the default
+    // theme. ?id= previews another theme (used by the theme picker cards).
+    if (req.method === 'GET' && req.url && req.url.split('?')[0] === '/theme.css') {
+      const q = new URLSearchParams(req.url.split('?')[1] || '');
+      const id = q.get('id') && THEME_ID_RE.test(q.get('id')) ? q.get('id') : activeThemeId();
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+      res.end(themeCss(id));
+      return;
+    }
+
     // Match the root path regardless of query string. Used to be
     // strict-equal req.url === '/', which 404'd on /?focus=captcha and
     // /?login=gog deep-links from notification pushes (and the browser
@@ -9878,6 +9986,46 @@ const server = http.createServer(async (req, res) => {
         'X-Content-Type-Options': 'nosniff',
       });
       res.end(PANEL_HTML);
+      return;
+    }
+
+    // ─── Themes (Settings → Appearance) ───────────────────────────────
+    if (req.method === 'GET' && req.url === '/api/themes') {
+      sendJson(res, { active: activeThemeId(), themes: listThemes() });
+      return;
+    }
+    if (req.method === 'GET' && req.url.startsWith('/api/themes/get?')) {
+      const id = new URLSearchParams(req.url.split('?')[1]).get('id');
+      const t = getTheme(id);
+      if (!t) { sendJson(res, { success: false, error: 'unknown theme' }, 404); return; }
+      sendJson(res, t);
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/api/themes/active') {
+      const { id } = (await parseBody(req)) || {};
+      if (typeof id !== 'string' || !getTheme(id)) { sendJson(res, { success: false, error: 'unknown theme' }, 400); return; }
+      // 'default' is stored as a removal so the env/default applies again.
+      const r = patchConfig({ 'panel.theme': id === 'default' ? null : id });
+      if (r && r.errors && r.errors.length) { sendJson(res, { success: false, error: r.errors[0].error }, 400); return; }
+      sendJson(res, { success: true, active: activeThemeId() });
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/api/themes/save') {
+      const body = (await parseBody(req)) || {};
+      try {
+        const id = body.css !== undefined
+          ? saveCssTheme({ id: body.id, name: body.name, css: body.css })
+          : saveTheme({ id: body.id, def: body.def || {} });
+        sendJson(res, { success: true, id });
+      } catch (e) {
+        sendJson(res, { success: false, error: e.message }, 500);
+      }
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/api/themes/delete') {
+      const { id } = (await parseBody(req)) || {};
+      if (id === activeThemeId()) patchConfig({ 'panel.theme': null });
+      sendJson(res, { success: deleteTheme(id) });
       return;
     }
 
@@ -11229,6 +11377,18 @@ const server = http.createServer(async (req, res) => {
       clearFinishedSteamRedeem();
       sendJson(res, { success: true });
       return;
+    }
+
+    // Appearance editor modules (Settings → Appearance). Allowlisted files
+    // only; theme-tokens/theme-derive are shared with the server.
+    if (req.method === 'GET' && req.url && req.url.startsWith('/ui/')) {
+      const UI_MODULES = { 'appearance.js': 'appearance-client.js', 'theme-tokens.js': 'theme-tokens.js', 'theme-derive.js': 'theme-derive.js' };
+      const file = UI_MODULES[req.url.slice('/ui/'.length).split('?')[0]];
+      if (file) {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        res.end(readFileSync(rootDir(`src/panel/${file}`)));
+        return;
+      }
     }
 
     // Static asset serving — branding (logo + favicon set). Path-allowlisted

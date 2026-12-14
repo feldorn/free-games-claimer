@@ -261,6 +261,12 @@ export const CONFIG_SCHEMA = [
       return (s === 'same-tab' || s === 'new-tab' || s === 'auto') ? s : 'auto';
     },
     validate: v => (v === 'auto' || v === 'same-tab' || v === 'new-tab') ? null : 'expected auto, same-tab, or new-tab' },
+  // Panel theme (Settings → Appearance). Theme id: a built-in ('default',
+  // 'minimal-dark') or a file in data/themes/. Unknown ids fall back to
+  // the default look, so a deleted theme can't leave the panel unstyled.
+  { path: 'panel.theme',                     env: 'PANEL_THEME',                type: 'string',  default: 'default',
+    coerce: v => String(v || 'default').toLowerCase().trim(),
+    validate: v => /^[a-z0-9][a-z0-9-]{0,39}$/.test(v) ? null : 'expected a theme id (lowercase letters, digits, dashes)' },
   // advanced / debug
   { path: 'advanced.dryrun',          env: 'DRYRUN',        type: 'boolean', default: false, coerce: toBool },
   { path: 'advanced.record',          env: 'RECORD',        type: 'boolean', default: false, coerce: toBool },
@@ -439,6 +445,8 @@ export const ENV_DISPLAY = [
   { env: 'BASE_PATH',      category: 'panel',  label: 'Base path (reverse-proxy subfolder)' },
   { env: 'PANEL_PASSWORD', category: 'panel',  label: 'Panel password' },
   { env: 'VNC_PASSWORD',   category: 'panel',  label: 'VNC password' },
+  { env: 'PANEL_THEME',    category: 'panel',  label: 'Panel theme',
+    note: 'Theme id used when none is picked in Settings → Appearance (e.g. default, minimal-dark, or a file name from data/themes/). See docs/THEMES.md.' },
   { env: 'UPDATE_CHECK',   category: 'panel',  label: 'Update-check (set 0 to disable)',
     note: 'Polls https://api.github.com/repos/feldorn/free-games-claimer/releases/latest every 6h and shows a header pill when a newer image is published. Manual `docker pull` + restart still required — we never call the host docker socket. Default enabled; set UPDATE_CHECK=0 for offline / air-gapped deployments.' },
   // data paths

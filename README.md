@@ -70,6 +70,7 @@ Uses [patchright](https://github.com/nicbarker/patchright) (Chromium with built-
 - **Web UI authentication** *(v2.11.12+)* — opt-in bcrypt-hashed panel password. Enable via Settings → Web UI Auth (or `PANEL_PASSWORD` env for legacy plaintext). When active, the panel proxies noVNC under its own same-origin `/novnc/*` prefix so **one session cookie gates both** the panel HTTP endpoints and the raw VNC framebuffer WebSocket — no need to publish the `:6080` port separately when exposing fgc through your reverse proxy. 24-hour sliding sessions persist across container restarts; per-IP rate limit on the login endpoint; logout endpoint clears the server-side token. See [`docs/PANEL.md#authentication`](docs/PANEL.md#authentication) for the full setup + reverse-proxy header notes.
 - **Sessions tab** — per-service login state, one-click login flows, batch key redemption for Steam / GOG.
 - **Settings UI** — every runtime flag `src/config.js` reads is editable in-app, with env-var precedence and revert-to-env for any field.
+- **Themes** *(v2.13.0+)* — Settings → Appearance switches the panel's look (the original navy, or Minimal dark), builds your own from a few colors, fonts, text size and corner roundness with a live preview, or loads a hand-written CSS file. See [docs/THEMES.md](docs/THEMES.md).
 - **Discoveries aggregator** — live view of [gamerpower.com](https://www.gamerpower.com/) + [r/FreeGameFindings](https://www.reddit.com/r/FreeGameFindings/) listings, badged against your auto-claim coverage (AUTO / CLAIMED / NOTIFY / SKIP / MANUAL).
 
 ### 📊 Alerts, logs & history *(what happened, what needs attention)*
@@ -168,6 +169,7 @@ Multiple accounts inside a single container is not planned (see #4 and #186).
 - **[docs/INSTALL.md](docs/INSTALL.md)** — Docker, Docker Compose, bare-metal Node, and non-root (PUID/PGID) mode.
 - **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** — Environment variables, per-store credentials, notifications, and the two-track scheduler.
 - **[docs/PANEL.md](docs/PANEL.md)** — Walkthrough of every panel tab and the in-app Settings reference.
+- **[docs/THEMES.md](docs/THEMES.md)** — Panel themes: picking, the theme editor, writing CSS themes, token reference.
 - **[docs/AUTH.md](docs/AUTH.md)** — Automatic login with 2FA, cookie upload, and the captcha-pause helper.
 - **[docs/NETWORKING.md](docs/NETWORKING.md)** — Reverse-proxy setups (subdomain, split-subdomain, subfolder) with SWAG / NPM examples.
 - **[docs/REFERENCE.md](docs/REFERENCE.md)** — Bot detection posture, data storage layout, HTTP API, and troubleshooting.

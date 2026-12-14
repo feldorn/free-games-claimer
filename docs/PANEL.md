@@ -194,8 +194,8 @@ it manually (open the link, claim through the storefront, done).
 <em>Settings tab — Services accordion. Every runtime flag <code>src/config.js</code> reads is editable in-app. Click for full size.</em>
 </p>
 
-Full in-app configuration. Four sections (Scheduler, Notifications, Services,
-Advanced) accessible via a left rail so changing a single field takes one
+Full in-app configuration. Six sections (Scheduler, Notifications, Services,
+Web UI Auth, Appearance, Advanced) accessible via a left rail so changing a single field takes one
 click, not a scroll past every other section. Every field listed in
 `CONFIG_SCHEMA` is editable here. Docker env is the initial default; in-app
 saves take priority. See [Settings](#settings-in-app-configuration) for how
@@ -477,6 +477,10 @@ the file directly.
   Epic's `EG_MOBILE` / `EG_NOTIFY_ONLY` / `EG_CAPTCHA_WAIT_MIN`, GOG's `GOG_NEWSLETTER`, Steam's `STEAM_MIN_RATING` /
   `STEAM_MIN_PRICE`). Deactivating hides the service from the Sessions grid
   and skips it in claim runs; reactivating requires one click.
+- **Appearance** — the panel theme: pick a built-in or saved theme, customize
+  colors / fonts / text size / corner roundness with a live preview, or write
+  CSS. See [docs/THEMES.md](THEMES.md). `?theme=default` on the panel address
+  loads the default look if a theme ever makes the panel hard to read.
 - **Advanced** — `DRYRUN`, `RECORD`, `TIMEOUT`, `LOGIN_TIMEOUT`, `WIDTH`,
   `HEIGHT`.
 (The read-only environment view has moved to its own top-level

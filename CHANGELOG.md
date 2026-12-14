@@ -4,6 +4,19 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.0
+
+**Panel themes: Settings → Appearance.** The control panel's look is now a theme you can pick, adjust or write yourself.
+
+- **Pick a theme.** Each theme shows as a card with a small preview; click **Use** and the panel restyles at once. Two are built in: **Default** (the navy and teal look you have now, unchanged) and **Minimal dark** (neutral near-black greys with color only for status, palette by @thedavidweng from #204). The login page follows the theme too.
+- **Make your own.** **Customize** any theme and change nine colors (background, text, borders, accent, danger, warning, info, secondary badges, title); every other shade (hover states, tinted banners, dim text) follows them, so even a light background works. You can also change the font, monospace font, text size and corner roundness, fine-tune any single color, or add custom CSS. The whole panel previews your changes as you go, and nothing is saved until **Save and use**.
+- **Or write CSS.** **New CSS theme**, or drop a `.css` file into `data/themes/`, to override any of the panel's colors, fonts and sizes (all now CSS custom properties) or add your own rules.
+- **Safety net.** If a theme ever makes the panel hard to read, open the panel with `?theme=default` on the end of its address to get the default look for that visit, then switch back in Settings. Deleting the theme in use also returns to the default.
+
+Nothing changes unless you pick a theme: the default look is pixel-for-pixel the same as before. `PANEL_THEME` sets the theme from the environment. See [docs/THEMES.md](docs/THEMES.md) for the full guide and the list of tokens. Thanks @thedavidweng, whose redesign in #204 started this.
+
+---
+
 ## What's new in 2.12.48
 
 **Collapsed Sessions row shows colored status marks again.** With the Sessions cards collapsed, each service's ✓ / ✕ / ! mark was meant to be green, red or yellow, but the row used the wrong style names, so every mark showed in plain text color. They're colored now. Thanks @thedavidweng for spotting it in #204.

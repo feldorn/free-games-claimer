@@ -184,6 +184,8 @@ export const COLOR_TOKENS = [
   { name: '--violet-4', value: '#b3a0e0', family: 'violet' },
   { name: '--violet-5', value: '#d8a0e0', family: 'violet' },
   { name: '--violet-6', value: '#d8c5ff', family: 'violet' },
+  // brand: the panel title (header + login page)
+  { name: '--brand', value: '#e94560', family: 'brand' },
   // overlay: black overlays behind modals, shadows
   { name: '--overlay-a25', value: 'rgba(0, 0, 0, 0.25)', family: 'overlay' },
   { name: '--overlay-a50', value: 'rgba(0, 0, 0, 0.5)', family: 'overlay' },
