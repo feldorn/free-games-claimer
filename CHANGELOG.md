@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.12.48
+
+**Collapsed Sessions row shows colored status marks again.** With the Sessions cards collapsed, each service's ✓ / ✕ / ! mark was meant to be green, red or yellow, but the row used the wrong style names, so every mark showed in plain text color. They're colored now. Thanks @thedavidweng for spotting it in #204.
+
+---
+
 ## What's new in 2.12.47
 
 **Fanatical watcher works again (it never found anything before).** Fanatical removed its free-games page (`/en/free-games-keys` now shows "Page not found") and changed how its promotions list free items, so the watcher could never see a free game, while the run still logged a green line saying a promotion was active. The watcher now loads the Fanatical homepage, reads the promotions list from there, and notifies when Fanatical offers a game with no purchase required. Spend-tier bonuses ("spend $15, get a free game") and coupons are not reported. It also fixes the bug Humble had: the first free game ever found was saved as the starting point and never notified. The log now says how many promotions are active and how many free games were found, and warns if the page shows "Page not found" or the promotions list doesn't load. If you set `FANATICAL_PAGE_URL` to the old free-games page, remove it. Right now Fanatical has no free game without a purchase, so expect `no free game without a purchase` until it runs one.

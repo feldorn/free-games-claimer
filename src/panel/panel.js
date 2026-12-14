@@ -8499,8 +8499,15 @@ function render() {
         s.status === 'not_logged_in'  ? '✕' :
         s.status === 'error'          ? '!' :
                                         '?';
+      // CSS classes are hyphenated (.mini-card.logged-in), statuses use
+      // underscores; map them the same way the full cards' dot does.
+      const miniClass = s =>
+        s.status === 'logged_in'     ? 'logged-in' :
+        s.status === 'not_logged_in' ? 'not-logged-in' :
+        s.status === 'error'         ? 'error' :
+                                       'unknown';
       compact.innerHTML = activeSites.map(s =>
-        '<span class="mini-card ' + s.status + '" title="' + s.name + ': ' + s.status.replace('_', ' ') + '">' +
+        '<span class="mini-card ' + miniClass(s) + '" title="' + s.name + ': ' + s.status.replace('_', ' ') + '">' +
           escapeHtml(s.name) +
           '<span class="mini-glyph">' + glyphFor(s) + '</span>' +
         '</span>'
