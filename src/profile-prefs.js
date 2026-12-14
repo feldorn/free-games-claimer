@@ -41,12 +41,18 @@ export function keepSessionCookies(profileDir) {
       changed = true;
     }
 
-    const sessions = path.join(def, 'Sessions');
-    const st = existsSync(sessions) ? statSync(sessions) : null;
-    if (!st || st.isDirectory()) {
-      if (st) rmSync(sessions, { recursive: true, force: true });
-      writeFileSync(sessions, '');
-      changed = true;
+    // Google Chrome 158+ writes the session to Sessions_Encrypted instead,
+    // which bypasses the empty Sessions file, so that one gets the same
+    // treatment. Without it every launch restores all earlier tabs once
+    // patchright's Chromium reaches 158 (from #191, leandrobattochio).
+    for (const name of ['Sessions', 'Sessions_Encrypted']) {
+      const sessions = path.join(def, name);
+      const st = existsSync(sessions) ? statSync(sessions) : null;
+      if (!st || st.isDirectory()) {
+        if (st) rmSync(sessions, { recursive: true, force: true });
+        writeFileSync(sessions, '');
+        changed = true;
+      }
     }
     return { changed };
   } catch (e) {

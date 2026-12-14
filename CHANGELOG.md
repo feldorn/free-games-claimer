@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.2
+
+**Old tabs stay closed with newer Chromium.** Since 2.12.35 the shared browser profile keeps an empty `Sessions` file, so Chromium never reopens the previous run's tabs (#183). Chrome 158 and later save open tabs to a different file, `Sessions_Encrypted`, which would bypass that and reopen every earlier tab on each launch. That file now gets the same treatment. Today's bundled Chromium (145) doesn't use it yet, so nothing changes until the browser is updated. Found and fixed by @leandrobattochio in #191.
+
+---
+
 ## What's new in 2.13.1
 
 **The built-in themes look more different from each other.** In 2.13.0 every theme used a green accent, so they all leaned green. Now:
