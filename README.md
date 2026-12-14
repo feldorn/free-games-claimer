@@ -70,7 +70,7 @@ Uses [patchright](https://github.com/nicbarker/patchright) (Chromium with built-
 - **Web UI authentication** *(v2.11.12+)* — opt-in bcrypt-hashed panel password. Enable via Settings → Web UI Auth (or `PANEL_PASSWORD` env for legacy plaintext). When active, the panel proxies noVNC under its own same-origin `/novnc/*` prefix so **one session cookie gates both** the panel HTTP endpoints and the raw VNC framebuffer WebSocket — no need to publish the `:6080` port separately when exposing fgc through your reverse proxy. 24-hour sliding sessions persist across container restarts; per-IP rate limit on the login endpoint; logout endpoint clears the server-side token. See [`docs/PANEL.md#authentication`](docs/PANEL.md#authentication) for the full setup + reverse-proxy header notes.
 - **Sessions tab** — per-service login state, one-click login flows, batch key redemption for Steam / GOG.
 - **Settings UI** — every runtime flag `src/config.js` reads is editable in-app, with env-var precedence and revert-to-env for any field.
-- **Themes** *(v2.13.0+)* — Settings → Appearance switches the panel's look (the original navy, or Minimal dark), builds your own from a few colors, fonts, text size and corner roundness with a live preview, or loads a hand-written CSS file. See [docs/THEMES.md](docs/THEMES.md).
+- **Themes** *(v2.13.0+)* — Settings → Appearance switches the panel's look between five built-in themes: Default (the original navy and teal), Minimal dark, Daylight (light), Catppuccin Frappé and Gruvbox Material. Customize any of them (ten colors, fonts, text size, corner roundness) with a live preview and save it as your own, or load a hand-written CSS file. `?theme=default` on the panel address gets you back if a theme ever makes it hard to read. See [docs/THEMES.md](docs/THEMES.md).
 - **Discoveries aggregator** — live view of [gamerpower.com](https://www.gamerpower.com/) + [r/FreeGameFindings](https://www.reddit.com/r/FreeGameFindings/) listings, badged against your auto-claim coverage (AUTO / CLAIMED / NOTIFY / SKIP / MANUAL).
 
 ### 📊 Alerts, logs & history *(what happened, what needs attention)*
@@ -101,6 +101,7 @@ Uses [patchright](https://github.com/nicbarker/patchright) (Chromium with built-
 | [Discoveries tab](assets/panel-discoveries.png) | Community aggregator listings with coverage badges (AUTO / CLAIMED / NOTIFY / SKIP / MANUAL). |
 | [Alerts tab](assets/panel-alerts.png) | Pending redeems, stale sessions, unread Discoveries, and Share-to-GitHub error reports. |
 | [Settings tab](assets/panel-settings.png) | Services accordion with per-service flags and a sticky save footer. |
+| [Appearance](assets/panel-appearance.png) | Theme picker: five built-in themes, Customize to build your own, or a hand-written CSS theme. |
 
 ---
 

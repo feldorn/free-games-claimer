@@ -3,6 +3,10 @@
 The control panel's look is a theme. Pick one, adjust it, or write your own
 in **Settings → Appearance**.
 
+<p align="center">
+<a href="../assets/panel-appearance.png" target="_blank"><img alt="Settings → Appearance theme picker" src="../assets/panel-appearance.png" width="800"/></a>
+</p>
+
 ## Picking a theme
 
 **Settings → Appearance** shows every theme as a card with a small preview.
