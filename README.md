@@ -115,6 +115,8 @@ Open the control panel at **http://localhost:7080**. On first run, click **Login
 
 Full details — Docker Compose, bare-metal Node, non-root mode — in [docs/INSTALL.md](docs/INSTALL.md).
 
+Chrome needs real memory headroom during runs, so on a busy host leave the container enough free RAM and swap. If runs report "Browser page hung mid-run", see [Troubleshooting](docs/REFERENCE.md#troubleshooting).
+
 ### Scheduling
 
 The panel has its own scheduler, so no cron is needed. Set it in **Settings → Scheduler**; the **Schedule** tab shows the next run.
