@@ -1,3 +1,26 @@
+# Browser download stage. Runs on the build machine's own architecture
+# ($BUILDPLATFORM) and fetches patchright's Chromium for the image's target
+# architecture via PLAYWRIGHT_HOST_PLATFORM_OVERRIDE. Downloading inside the
+# emulated arm64 build (QEMU) failed most requests with "socket hang up"
+# (ECONNRESET ~2s in), so the arm64 image now never downloads under emulation.
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS browsers
+ARG TARGETARCH
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright
+WORKDIR /b
+COPY package*.json ./
+# --no-shell to avoid installing chromium_headless_shell (307MB) since headless mode could be detected without patching the browser itself.
+# Retried up to 5 times with a growing pause in case of a CDN blip.
+RUN case "$TARGETARCH" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) echo "unsupported TARGETARCH '$TARGETARCH'" >&2; exit 1 ;; esac \
+    && npm install --ignore-scripts --no-audit --no-fund \
+    && for i in 1 2 3 4 5; do \
+         PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="ubuntu24.04-$arch" npx patchright install chromium --no-shell && break; \
+         if [ "$i" = 5 ]; then echo "patchright install failed after $i attempts" >&2; exit 1; fi; \
+         echo "patchright install attempt $i failed, retrying in $((i * 15))s" >&2; sleep $((i * 15)); \
+       done \
+    && du -h -d1 "$PLAYWRIGHT_BROWSERS_PATH" \
+    && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
+
 # Partially from https://github.com/microsoft/playwright/blob/main/utils/docker/Dockerfile.noble
 # Ubuntu 24.04 LTS (Noble Numbat)
 FROM ubuntu:noble
@@ -111,18 +134,10 @@ COPY package*.json ./
 # same location and continues working.
 ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright
 
-# --no-shell to avoid installing chromium_headless_shell (307MB) since headless mode could be detected without patching the browser itself
-# The browser download is retried up to 5 times with a growing pause: the
-# arm64 leg (under QEMU) intermittently gets "socket hang up" from every
-# Playwright mirror within seconds, and patchright only tries each mirror once.
-RUN npm install --ignore-scripts \
-    && for i in 1 2 3 4 5; do \
-         npx patchright install chromium --no-shell && break; \
-         if [ "$i" = 5 ]; then echo "patchright install failed after $i attempts" >&2; exit 1; fi; \
-         echo "patchright install attempt $i failed, retrying in $((i * 15))s" >&2; sleep $((i * 15)); \
-       done \
-    && du -h -d1 "$PLAYWRIGHT_BROWSERS_PATH" \
-    && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
+RUN npm install --ignore-scripts
+# Browsers come from the native-arch stage above (same package-lock, so the
+# same patchright version); modes were already set to a+rX there.
+COPY --from=browsers /usr/local/share/ms-playwright /usr/local/share/ms-playwright
 
 COPY . .
 
