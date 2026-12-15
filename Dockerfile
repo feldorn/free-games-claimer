@@ -112,7 +112,16 @@ COPY package*.json ./
 ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright
 
 # --no-shell to avoid installing chromium_headless_shell (307MB) since headless mode could be detected without patching the browser itself
-RUN npm install --ignore-scripts && npx patchright install chromium --no-shell && du -h -d1 "$PLAYWRIGHT_BROWSERS_PATH" \
+# The browser download is retried up to 5 times with a growing pause: the
+# arm64 leg (under QEMU) intermittently gets "socket hang up" from every
+# Playwright mirror within seconds, and patchright only tries each mirror once.
+RUN npm install --ignore-scripts \
+    && for i in 1 2 3 4 5; do \
+         npx patchright install chromium --no-shell && break; \
+         if [ "$i" = 5 ]; then echo "patchright install failed after $i attempts" >&2; exit 1; fi; \
+         echo "patchright install attempt $i failed, retrying in $((i * 15))s" >&2; sleep $((i * 15)); \
+       done \
+    && du -h -d1 "$PLAYWRIGHT_BROWSERS_PATH" \
     && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 
 COPY . .
