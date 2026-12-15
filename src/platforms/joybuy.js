@@ -608,7 +608,17 @@ if (isDirectRun) {
 
     // Check if the checkmark icon is rendered inside the button (rendered only when SIGNED)
     const hasCheckedContent = await page.locator('[class*="DailyCheckin_checkedContent"], [class*="checkedContent"]').first().isVisible({ timeout: 500 }).catch(() => false);
-    const hasTomorrowText = SIGNED_TEXT_RX.test(currentBtnText);
+    // The redesigned page can render "Revenez demain pour plus de récompenses"
+    // (already checked in) on a non-button element when the check-in button is
+    // absent. Scan the whole card text so the signed state is recognised even
+    // without a visible button — otherwise coins() throws "state could not be
+    // determined" on a perfectly normal already-checked-in day.
+    const cardSignedText = await page.evaluate(() => {
+      const card = document.querySelector('[class*="CheckInCard"], [class*="CalenderCard"], [class*="DailyCheckin"]');
+      const t = (card?.textContent || document.body?.textContent || '').replace(/\s+/g, ' ');
+      return /revenez demain|demain pour plus|déjà.*pointé|pointé today|already.*checked/i.test(t);
+    }).catch(() => false);
+    const hasTomorrowText = SIGNED_TEXT_RX.test(currentBtnText) || cardSignedText;
     const isSignedState = checkInState === 5 || parsed.isAlreadyDone;
     // Only trusted when the page gives no checkInState (redesign); the old
     // layout's state 1 means claimable even if the button renders disabled.
