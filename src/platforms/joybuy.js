@@ -2,9 +2,9 @@
 // services.joybuy.active === true (Settings → Per-service → Joybuy).
 // If you run it standalone on the CLI, it always executes; the activation
 // gate lives in src/panel/panel.js.
-import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, log, notify, resolve, filenamify } from '#src/util.js';
+import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, isNetworkErrorMessage, log, notify, resolve, filenamify } from '#src/util.js';
 import { mkdirSync } from 'node:fs';
-import { launchContext } from '#src/browser.js';
+import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
 import { FingerprintInjector } from 'fingerprint-injector';
@@ -29,6 +29,25 @@ export const CHECKIN_BTN_CSS = 'button[data-exp*="Daily_checkin_btn"], [class*="
 // Button text meaning "already checked in today" (fr). "Pointer" (check in)
 // must not match, "Pointé" (checked in) must.
 export const SIGNED_TEXT_RX = /demain|déjà|revenir|revenez|\bpointé/i;
+
+// A container-wide DNS outage (net::ERR_NAME_NOT_RESOLVED on every host,
+// 2026-12-15 18:00 run) failed the whole Joybuy script at the first goto.
+// Recoverable navigation errors get one delayed retry so a transient blip
+// doesn't kill the run — same policy as EPIC_NAV / GOG_NAV, but only the
+// transport family: a genuine DOM/login error must throw at once so real
+// bugs aren't masked. Modelled on epic-games.js#isRecoverableEpicPageError.
+const isRecoverableJoybuyNavError = (err) => {
+  const msg = String(err?.message || err);
+  return /Target (page, context or browser|page|context|browser) has been closed/i.test(msg)
+    || /Target crashed/i.test(msg)
+    || /interrupted by another navigation/i.test(msg)
+    || /net::ERR_/i.test(msg)
+    || isNetworkErrorMessage(msg);
+};
+
+// Retry policy shared by this site's top-level navigations (auth + coins).
+// Joybuy is a single-page portal, so both gotos get the same treatment.
+const JOYBUY_NAV = { attempts: 2, backoffMs: 30000, isRecoverable: isRecoverableJoybuyNavError, siteId: 'joybuy' };
 
 /**
  * Robust HTML / Next.js SSR hydration parser for Joybuy JoyPoints portal.
@@ -323,7 +342,7 @@ if (isDirectRun) {
 
     for (let attempt = 0; attempt <= MAX_RELOADS; attempt++) {
       if (attempt === 0) {
-        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await gotoWithRetry(page, url, JOYBUY_NAV);
       } else {
         log.info(`Page stuck loading; reloading (attempt ${attempt}/${MAX_RELOADS})`);
         await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
@@ -455,7 +474,7 @@ if (isDirectRun) {
       }
 
       if (!page.url().includes('joypoints')) {
-        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await gotoWithRetry(page, url, JOYBUY_NAV);
       }
 
       context.setDefaultTimeout(cfg.debug ? 0 : cfg.timeout);
