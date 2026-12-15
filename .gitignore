@@ -18,3 +18,6 @@ attached_assets/
 # only; the blurred panel-*.png exports are what gets committed.
 assets/Screenshot*.png
 .local-drafts/
+
+# Local patchright Chromium build artifacts (test sandbox only) — never commit
+.browsers/
