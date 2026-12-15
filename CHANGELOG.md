@@ -4,6 +4,16 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.3
+
+**Minimal dark matches its original design more closely.** The built-in Minimal dark theme now uses the exact greys from the #204 design for its surfaces, borders and text: the log viewer and footer sit on the page's near-black, inputs and secondary buttons use quieter greys, and the brightest text is off-white instead of pure white. Dim text stays a touch lighter than the original so it keeps 4.5:1 contrast. Other themes and the default look are unchanged. Contributed by @thedavidweng in #205.
+
+**Images build reliably on arm64.** The image build now downloads Chromium natively and copies it into each architecture's image, instead of downloading it inside the emulated arm64 build, where most requests were being cut off. Nothing changes inside the container.
+
+**New troubleshooting note:** "Browser page hung mid-run" on a host that is short on memory is usually the kernel killing Chrome. See Troubleshooting in docs/REFERENCE.md for how to confirm it and what to change (#181, diagnosed by @DoSpamu).
+
+---
+
 ## What's new in 2.13.2
 
 **Old tabs stay closed with newer Chromium.** Since 2.12.35 the shared browser profile keeps an empty `Sessions` file, so Chromium never reopens the previous run's tabs (#183). Chrome 158 and later save open tabs to a different file, `Sessions_Encrypted`, which would bypass that and reopen every earlier tab on each launch. That file now gets the same treatment. Today's bundled Chromium (145) doesn't use it yet, so nothing changes until the browser is updated. Found and fixed by @leandrobattochio in #191.
