@@ -431,15 +431,26 @@ if (isDirectRun) {
         );
       }
 
-      const emailInput = page.locator('input[type="email"], input[name*="email" i], input[placeholder*="email" i], input[id*="email" i]').first();
+      // Joybuy's redesigned login (stream-page-id=NewLogin) has no email input —
+      // just a single text field labelled "E-mail/Téléphone". Fill it, then click
+      // "Continuer" to advance to the password step. The locator click does not
+      // trigger the SPA transition; a native click via page.evaluate does.
+      const emailInput = page.locator('input[placeholder*="mail" i], input[placeholder*="téléphone" i], input[type="email"]').first();
       if (await emailInput.isVisible({ timeout: 5000 }).catch(() => false)) {
         await emailInput.fill(email);
         await emailInput.blur();
-      }
-
-      const nextBtn = page.locator('button:has-text("Continuer"), button:has-text("Suivant"), button:has-text("Next"), button:has-text("Continue")').first();
-      if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await nextBtn.click({ force: true });
+        // Click "Continuer" via a native click so the SPA actually advances.
+        const advanced = await page.evaluate(() => {
+          const btns = Array.from(document.querySelectorAll('button'));
+          const b = btns.find(x => /continuer|suivant|next|continue/i.test((x.innerText || '').trim()));
+          if (b) { b.click(); return true; }
+          return false;
+        }).catch(() => false);
+        if (!advanced) {
+          const nextBtn = page.locator('button:has-text("Continuer"), button:has-text("Suivant"), button:has-text("Next"), button:has-text("Continue")').first();
+          if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click({ force: true });
+        }
+        await page.waitForTimeout(1500);
       }
 
       const password = cfg.joybuy_password || cfg.password || await prompt({ type: 'password', message: 'Enter Joybuy password' });
@@ -447,9 +458,16 @@ if (isDirectRun) {
         const pwdInput = page.locator('input[type="password"]').first();
         if (await pwdInput.isVisible({ timeout: 5000 }).catch(() => false)) {
           await pwdInput.fill(password);
-          const submitBtn = page.locator('button:has-text("Se connecter"), button:has-text("Sign in"), button:has-text("Log in"), button[type="submit"]').first();
-          if (await submitBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await submitBtn.click({ force: true });
+          // Native click so the SPA submits.
+          const submitted = await page.evaluate(() => {
+            const btns = Array.from(document.querySelectorAll('button'));
+            const b = btns.find(x => /se connecter|sign in|log in/i.test((x.innerText || '').trim()));
+            if (b) { b.click(); return true; }
+            return false;
+          }).catch(() => false);
+          if (!submitted) {
+            const submitBtn = page.locator('button:has-text("Se connecter"), button:has-text("Sign in"), button:has-text("Log in"), button[type="submit"]').first();
+            if (await submitBtn.isVisible({ timeout: 2000 }).catch(() => false)) await submitBtn.click({ force: true });
           }
         }
       }
@@ -478,7 +496,14 @@ if (isDirectRun) {
       }
 
       context.setDefaultTimeout(cfg.debug ? 0 : cfg.timeout);
-      log.ok('Logged in to Joybuy!');
+      // Only report success once we actually landed on the JoyPoints page; the
+      // old code logged this unconditionally, hiding a failed login behind a
+      // false "Logged in!" (the unknown-state dump then followed anyway).
+      if (page.url().includes('joypoints')) {
+        log.ok('Logged in to Joybuy!');
+      } else {
+        log.warn('Joybuy login may not have completed — not on the JoyPoints page yet.');
+      }
     }
   };
 
