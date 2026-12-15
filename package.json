@@ -30,15 +30,13 @@
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "chalk": "^5.4.1",
-    "cloakbrowser": "^0.8.1",
     "dotenv": "^17.2.0",
     "enquirer": "^2.4.1",
     "fingerprint-generator": "^2.1.57",
     "fingerprint-injector": "^2.1.57",
     "lowdb": "^7.0.1",
     "otplib": "^12.0.1",
-    "patchright": "^1.58.2",
-    "playwright-core": "^1.65.2"
+    "patchright": "^1.58.2"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^5.2.2",
