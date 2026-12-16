@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.7
+
+**AliExpress missions work again on the redesigned coin page.** With missions on (`AE_MISSIONS=1`), every run stopped after a minute with "AliExpress missions stopped: page.waitForResponse: Timeout 60000ms exceeded" and did no missions. The coin page no longer loads its mission list when it opens. It only fetches it when you tap **Earn more coins** (the button that replaces Collect after the check-in), and the button the claimer used to open the mission panel is now the page's help link. The claimer now taps Earn more coins and does the missions from that panel. The check-in itself was never affected.
+
+---
+
 ## What's new in 2.13.6
 
 **Microsoft Rewards no longer shows "logged in" for a profile that never signed in.** On a fresh container, both Microsoft Rewards entries on the Sessions tab said "logged in as Microsoft account", because a signed-out profile stays on rewards.bing.com (on its About page) instead of being sent to a login page. The check couldn't simply require the account widget either: the new Rewards dashboard doesn't show that widget even when you are signed in. It now asks the Rewards page for your points balance, which is there whenever you're signed in, on the old and new dashboard alike, and marked as missing when you aren't. A signed-out profile now shows as not logged in, while working sessions still show as logged in. If Microsoft changes that page and the check can't tell, it keeps the old answer, so you won't get false "session expired" alerts.

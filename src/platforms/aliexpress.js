@@ -340,26 +340,30 @@ const MISSION_COMPLETE_MARGIN_MS = 15000;
 const missions = async () => {
   console.log('Doing missions...');
   const isPostTo = (r, api) => r.url().startsWith(api) && r.request().method() === 'POST';
+  // Since the 2026-12 coin page the list is only fetched when the "earn more
+  // coins" panel opens (the button that replaces Collect after the check-in);
+  // the older page fetched it on load. Opening the panel covers both, and the
+  // missions' buttons live in it.
+  const taskPanelButton = page.locator('#signButton[class*="aecoin-taskButton"]');
   const loadMissions = async () => {
     const list = page.waitForResponse(async r => {
       if (!isPostTo(r, MISSION_LIST_API)) return false;
       return r.json().then(d => Array.isArray(d?.data?.result)).catch(_ => false);
     }).then(async r => (await r.json()).data.result);
-    await Promise.all([list, page.goto(urls.coins, { waitUntil: 'domcontentloaded' })]);
+    await page.goto(urls.coins, { waitUntil: 'domcontentloaded' });
+    await Promise.all([list, taskPanelButton.click({ timeout: 30000 })]);
     return list;
   };
   const isChallengeUrl = url => (/punish|captcha/i).test(url);
   const challenged = () => context.pages().some(p => [p, ...p.frames()].some(f => isChallengeUrl(f.url())));
   let verificationShown = false;
 
-  // The page lists a few missions inline and the rest in the "earn more"
-  // panel, whose buttons have no id but carry the group id.
-  const missionButton = async mission => {
-    const inline = page.locator(`#task-receive-btn-${mission.instanceId}`);
-    if (await inline.waitFor({ timeout: 5000 }).then(_ => true).catch(_ => false)) return inline;
-    await page.locator('[class*="aecoin-helpContainer"]').first().click({ timeout: 15000 });
-    return page.locator(`.e2e_normal_task_right[data-groupid="${mission.groupId}"] .e2e_normal_task_right_btn`);
-  };
+  // loadMissions leaves the "earn more" panel open; its buttons have no id but
+  // carry the group id. The older page also listed a few missions inline.
+  const missionButton = mission => page
+    .locator(`.e2e_normal_task_right[data-groupid="${mission.groupId}"] .e2e_normal_task_right_btn`)
+    .or(page.locator(`#task-receive-btn-${mission.instanceId}`))
+    .first();
 
   // The page does the work: its button opens the mission in a new tab and
   // reports it to task.process.complete a second later, so we click, stay on
@@ -371,7 +375,7 @@ const missions = async () => {
     }).catch(_ => null);
     const tab = context.waitForEvent('page', { timeout: 15000 }).catch(_ => null);
     try {
-      await (await missionButton(mission)).click({ timeout: 15000 });
+      await missionButton(mission).click({ timeout: 15000 });
       const [response] = await Promise.all([completion, page.waitForTimeout(mission.dwellSeconds * 1000)]);
       return parseMissionCompletion(await response?.json().catch(_ => null));
     } finally {
