@@ -4,6 +4,16 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.5
+
+**Faster, lighter container start when `PUID` is set.** At every start the container re-applied read permissions to its bundled Chromium, even though the image already has them. On Docker's default storage that copied about 390 MB of browser files into each container's own writable layer and could add half a minute to startup on a slow disk. The permissions are now only fixed when the runtime user really can't read or run the browser (for example a custom bind mount), so a normal container's writable layer stays at a few MB.
+
+**No more "Missing X server" after a slow cold start.** The VNC server started its window manager one second after launch, whether or not the display was ready. On a slow start the window manager failed, and the VNC server then shut the whole display down with it, so claim scripts failed with "Missing X server". The window manager now starts only once the display answers, and if the display takes longer than 30 seconds it keeps waiting in the background instead of giving up.
+
+Both found and fixed by @thedavidweng in #207 / #208.
+
+---
+
 ## What's new in 2.13.4
 
 **Joybuy survives a network blip.** Joybuy was the only claimer that opened its pages without a retry, so a short DNS or network outage failed the whole Joybuy run at its first page load. It now retries once after 30 seconds on network-type errors, the same way Epic, GOG, Steam, Prime and Microsoft already do. Real page or login errors still fail at once.
