@@ -52,11 +52,18 @@ if [ "$(id -u)" = "0" ] && [ -n "$PUID" ]; then
   # Make sure paths the runtime user needs to write are owned by them.
   mkdir -p /fgc/data /home/fgc/.vnc /home/fgc/.cache
   chown -R "$PUID:$PGID" /fgc/data /home/fgc
-  # The browser cache is read-only at runtime (binaries only), but make
-  # sure the runtime user can traverse and read it. The Dockerfile already
-  # chmod a+rX'd it; this is belt-and-braces.
-  if [ -d "${PLAYWRIGHT_BROWSERS_PATH:-/usr/local/share/ms-playwright}" ]; then
-    chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH:-/usr/local/share/ms-playwright}" 2>/dev/null || true
+  # The browser cache is read-only at runtime (binaries only). The Dockerfile
+  # already sets a+rX on /usr/local/share/ms-playwright; only run chmod -R when
+  # the runtime user actually cannot traverse or execute it (e.g. a custom bind
+  # mount), because an unconditional chmod -R on overlayfs copies up ~390 MB of
+  # Chromium files into the container's writable layer on every fresh start.
+  playwright_dir="${PLAYWRIGHT_BROWSERS_PATH:-/usr/local/share/ms-playwright}"
+  if [ -d "$playwright_dir" ]; then
+    chrome_bin=$(find "$playwright_dir" -maxdepth 4 -type f -name chrome -print -quit 2>/dev/null || true)
+    if ! gosu fgc test -r "$playwright_dir" -a -x "$playwright_dir" \
+       || { [ -n "$chrome_bin" ] && ! gosu fgc test -r "$chrome_bin" -a -x "$chrome_bin"; }; then
+      chmod -R a+rX "$playwright_dir" 2>/dev/null || true
+    fi
   fi
   echo "  Running as: fgc (uid=$PUID gid=$PGID) — non-root mode"
   exec gosu fgc "$0" "$@"
@@ -107,9 +114,14 @@ else
         echo "$VNC_PASSWORD" | /opt/TurboVNC/bin/vncpasswd -f >~/.vnc/passwd
         pwt="with password"
 fi
-# TurboVNC server replaces Xvfb+x11vnc
+# TurboVNC server replaces Xvfb+x11vnc.
+# Start Xvnc with -noxstartup and launch ratpoison below once xdpyinfo confirms
+# X is accepting connections. TurboVNC's vncserver only sleeps 1s before
+# spawning -xstartup; if Xvnc has not created /tmp/.X11-unix/X1 yet, vncserver
+# falls back to DISPLAY=<host>:1 (which fails because Xvnc does not listen on
+# TCP), ratpoison exits immediately, and TurboVNC's default -autokill kills Xvnc.
 # shellcheck disable=SC2086
-/opt/TurboVNC/bin/vncserver $DISPLAY -geometry "${WIDTH}x${HEIGHT}" -depth "${DEPTH}" -rfbport "${VNC_PORT}" $pw -vgl -log /fgc/data/TurboVNC.log -xstartup /usr/bin/ratpoison 2>/dev/null # -noxstartup -novnc /usr/share/novnc/
+/opt/TurboVNC/bin/vncserver $DISPLAY -geometry "${WIDTH}x${HEIGHT}" -depth "${DEPTH}" -rfbport "${VNC_PORT}" $pw -vgl -log /fgc/data/TurboVNC.log -noxstartup 2>/dev/null
 # No -D: websockify's daemonize() calls close() on every fd up to the
 # hard RLIMIT_NOFILE before it starts listening. Where that limit is
 # ~1e9 (Proxmox LXC, newer systemd/containerd) that's 10+ minutes at
@@ -150,7 +162,9 @@ else
     sleep 0.5
   done
 fi
-if [ "$X_READY" = "0" ]; then
+if [ "$X_READY" = "1" ]; then
+  /usr/bin/ratpoison >>/fgc/data/TurboVNC.log 2>&1 &
+else
   echo "  WARN: X server on $DISPLAY didn't become ready within 30s — panel will start anyway, but claim scripts will fail with 'Missing X server' until X comes up. Common causes: stale /tmp/.X1-lock, PUID mismatch on /home/fgc/.vnc/, insufficient /dev/shm in the container (try --shm-size=512m), or vncserver crashed."
   echo "  --- last 30 lines of /fgc/data/TurboVNC.log ---"
   tail -30 /fgc/data/TurboVNC.log 2>/dev/null || echo "  (log file not present)"
