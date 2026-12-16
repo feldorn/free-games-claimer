@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.6
+
+**Microsoft Rewards no longer shows "logged in" for a profile that never signed in.** On a fresh container, both Microsoft Rewards entries on the Sessions tab said "logged in as Microsoft account", because a signed-out profile stays on rewards.bing.com (on its About page) instead of being sent to a login page. The check couldn't simply require the account widget either: the new Rewards dashboard doesn't show that widget even when you are signed in. It now asks the Rewards page for your points balance, which is there whenever you're signed in, on the old and new dashboard alike, and marked as missing when you aren't. A signed-out profile now shows as not logged in, while working sessions still show as logged in. If Microsoft changes that page and the check can't tell, it keeps the old answer, so you won't get false "session expired" alerts.
+
+Reported and first fixed by @thedavidweng in #202 / #203.
+
+---
+
 ## What's new in 2.13.5
 
 **Faster, lighter container start when `PUID` is set.** At every start the container re-applied read permissions to its bundled Chromium, even though the image already has them. On Docker's default storage that copied about 390 MB of browser files into each container's own writable layer and could add half a minute to startup on a slow disk. The permissions are now only fixed when the runtime user really can't read or run the browser (for example a custom bind mount), so a normal container's writable layer stays at a few MB.
