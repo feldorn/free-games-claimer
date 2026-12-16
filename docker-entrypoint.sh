@@ -169,6 +169,18 @@ else
   echo "  --- last 30 lines of /fgc/data/TurboVNC.log ---"
   tail -30 /fgc/data/TurboVNC.log 2>/dev/null || echo "  (log file not present)"
   echo "  --- end TurboVNC.log ---"
+  # Slow start: keep waiting in the background (up to 10 min) so the window
+  # manager still comes up once X answers, as the old -xstartup path did.
+  (
+    for i in $(seq 1 300); do
+      if command -v xdpyinfo >/dev/null 2>&1; then
+        xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && exec /usr/bin/ratpoison >>/fgc/data/TurboVNC.log 2>&1
+      else
+        [ -S /tmp/.X11-unix/X1 ] && exec /usr/bin/ratpoison >>/fgc/data/TurboVNC.log 2>&1
+      fi
+      sleep 2
+    done
+  ) &
 fi
 
 # The panel process owns claim scheduling, session-lock coordination, and the
