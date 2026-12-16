@@ -108,6 +108,55 @@ async function readMicrosoftRewardsUser(page) {
   return null;
 }
 
+// Does the Rewards dashboard's RSC data carry the account's points balance?
+// The new Rewards UI renders no ME widget even when signed in, so a missing
+// widget alone doesn't mean signed out (#202/#203). Re-fetching rewards.bing.com
+// with header `rsc: 1` returns the React Server Components stream. Fetch the
+// root, which redirects to /dashboard or /about (the /about stream is the one
+// that carries the signed-out marker; a signed-out /dashboard has no balance):
+//   signed in:  {"balance":1234,"level":3}            (/dashboard)
+//   signed out: {"balance":"$undefined","level":...}  (/about)
+// Returns true / false for those two, null when neither shows up (fetch failed
+// or MS changed the stream), so the caller can keep its old answer.
+async function readMicrosoftRewardsSignedIn(page) {
+  try {
+    const text = await page.evaluate(async url => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 15000);
+      try {
+        const r = await fetch(url, { headers: { rsc: '1' }, credentials: 'include', signal: ctl.signal });
+        return await r.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    }, 'https://rewards.bing.com/');
+    return microsoftRewardsSignedInFromRsc(text);
+  } catch (e) {
+    console.log(`[ms] readSignedIn: ${String(e && e.message || e).split('\n')[0]}`);
+    return null;
+  }
+}
+
+export function microsoftRewardsSignedInFromRsc(text) {
+  const s = String(text || '');
+  if ((/"balance"\s*:\s*\d+/).test(s)) return true;
+  if ((/"balance"\s*:\s*"\$undefined"/).test(s)) return false;
+  return null;
+}
+
+// Session verdict once the page stayed on rewards.bing.com:
+// widget name → logged in as that name; no widget but a balance in the RSC
+// data → logged in (new UI); RSC says no balance → logged out (fresh or
+// expired profile, #202); can't tell → logged in, as before this check.
+async function checkMicrosoftRewardsSession(page) {
+  const user = await readMicrosoftRewardsUser(page);
+  if (user) return { loggedIn: true, user };
+  const signedIn = await readMicrosoftRewardsSignedIn(page);
+  if (signedIn === false) return { loggedIn: false };
+  if (signedIn === null) console.log('[ms] readSignedIn: cannot tell from the dashboard data, assuming the session is live');
+  return { loggedIn: true, user: 'Microsoft account' };
+}
+
 export const SITES = [
   {
     id: 'prime-gaming',
@@ -694,7 +743,7 @@ export const SITES = [
   {
     id: 'microsoft',
     name: 'Microsoft Rewards',
-    version: '2.2',
+    version: '2.3',
     subtitle: 'Runs both desktop and mobile sessions in one script.',
     script: platformScript('microsoft'),
     claimOrder: 9,
@@ -759,10 +808,9 @@ export const SITES = [
         if (url.includes('login.live.com') || url.includes('login.microsoftonline.com') || url.includes('account.microsoft.com') || url.includes('/welcome')) {
           return { loggedIn: false };
         }
-        const user = await readMicrosoftRewardsUser(page);
-        // A signed-out profile can stay on rewards.bing.com without redirecting,
-        // so the account widget is the only proof of a session.
-        return user ? { loggedIn: true, user } : { loggedIn: false };
+        // A signed-out profile can stay on rewards.bing.com (it lands on /about)
+        // without redirecting to a login URL, so check the dashboard data too.
+        return await checkMicrosoftRewardsSession(page);
       } catch (e) {
         // Surface the error so postRunSessionCheck can distinguish "page
         // rendered, said not logged in" from "couldn't check at all"
@@ -777,7 +825,7 @@ export const SITES = [
   {
     id: 'microsoft-mobile',
     name: 'Microsoft Rewards (Mobile)',
-    version: '2.1',
+    version: '2.2',
     subtitle: null,
     // microsoft.js drives both desktop and mobile in one run; this entry is
     // a session-only sibling so the Sessions tab can show login state for
@@ -803,8 +851,7 @@ export const SITES = [
         }
         // Same account as the desktop entry; the card title already says "(Mobile)",
         // so don't append it here too.
-        const user = await readMicrosoftRewardsUser(page);
-        return user ? { loggedIn: true, user } : { loggedIn: false };
+        return await checkMicrosoftRewardsSession(page);
       } catch (e) {
         // Surface the error so postRunSessionCheck can distinguish "page
         // rendered, said not logged in" from "couldn't check at all"
