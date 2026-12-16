@@ -4,6 +4,18 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.4
+
+**Joybuy survives a network blip.** Joybuy was the only claimer that opened its pages without a retry, so a short DNS or network outage failed the whole Joybuy run at its first page load. It now retries once after 30 seconds on network-type errors, the same way Epic, GOG, Steam, Prime and Microsoft already do. Real page or login errors still fail at once.
+
+**Joybuy login on the redesigned page.** The login now fills the new "E-mail/Téléphone" field and clicks Continue and Sign in in a way the redesigned page responds to. It only clicks a visible button whose label is exactly Continue / Continuer / Suivant / Next (or Se connecter / Sign in / Log in), so social-login buttons such as "Continuer avec Google" are never picked. "Logged in to Joybuy!" is now only logged once the login has actually reached the JoyPoints page; otherwise you get a warning.
+
+**Already-checked-in days recognised.** When the redesigned page shows "Revenez demain pour plus de récompenses" outside the check-in button, Joybuy now reads that as already checked in instead of failing with "state could not be determined". Only the check-in card's text is checked, and only for exact phrases, so tomorrow's reward preview can't be mistaken for today's check-in.
+
+Ported from #206 by @Blackbol, with the button and check-in text matching tightened.
+
+---
+
 ## What's new in 2.13.3
 
 **Minimal dark matches its original design more closely.** The built-in Minimal dark theme now uses the exact greys from the #204 design for its surfaces, borders and text: the log viewer and footer sit on the page's near-black, inputs and secondary buttons use quieter greys, and the brightest text is off-white instead of pure white. Dim text stays a touch lighter than the original so it keeps 4.5:1 contrast. Other themes and the default look are unchanged. Contributed by @thedavidweng in #205.

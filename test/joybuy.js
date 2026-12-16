@@ -1,7 +1,7 @@
 // Joybuy unit tests for parsing, API extraction and window calculations
 // Run with: node test/joybuy.js
 import assert from 'node:assert/strict';
-import { parseJoybuyHtml, extractFromApiJson, calcEuroEquivalent, calcEarnedPoints, CHECKIN_BTN_SEL, CHECKIN_BTN_CSS, SIGNED_TEXT_RX } from '../src/platforms/joybuy.js';
+import { parseJoybuyHtml, extractFromApiJson, calcEuroEquivalent, calcEarnedPoints, CHECKIN_BTN_SEL, CHECKIN_BTN_CSS, SIGNED_TEXT_RX, CARD_SIGNED_RX } from '../src/platforms/joybuy.js';
 
 console.log('--- Testing Joybuy parser & logic ---\n');
 
@@ -222,6 +222,17 @@ test('redesigned CheckInCard (#192): selectors cover it, signed-text regex tells
   const res = parseJoybuyHtml('<div class="CheckInCard_outerCard__2tDMV"><button class="CalenderCard_checkinBtn__bvr7b">Pointer</button></div>');
   assert.equal(res.checkInState, null);
   assert.equal(res.isClaimable, false);
+});
+
+test('card-text signed check (#206): exact phrases only, never a bare "demain"', () => {
+  assert.equal(CARD_SIGNED_RX.test('Pointé ✓ Revenez demain pour plus de récompenses'), true);
+  assert.equal(CARD_SIGNED_RX.test('Déjà pointé aujourd\'hui'), true);
+  assert.equal(CARD_SIGNED_RX.test('Déjà pointé'), true, 'accented word end must still match');
+  assert.equal(CARD_SIGNED_RX.test('Already checked in today'), true);
+  // Claimable-day card text must NOT read as signed
+  assert.equal(CARD_SIGNED_RX.test('Pointer Demain +23 points Série de 4 jours'), false);
+  assert.equal(CARD_SIGNED_RX.test('Pointez dès aujourd\'hui, déjà 120 points gagnés ce mois, pointé hier'), false);
+  assert.equal(CARD_SIGNED_RX.test('Pointer'), false);
 });
 
 console.log(`\nAll ${passed} Joybuy tests passed successfully!`);

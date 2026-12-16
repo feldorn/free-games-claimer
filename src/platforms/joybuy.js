@@ -2,9 +2,9 @@
 // services.joybuy.active === true (Settings → Per-service → Joybuy).
 // If you run it standalone on the CLI, it always executes; the activation
 // gate lives in src/panel/panel.js.
-import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, log, notify, resolve, filenamify } from '#src/util.js';
+import { datetime, prompt, jsonDb, awaitUserCaptchaSolve, getOrCreateFingerprint, isNetworkErrorMessage, log, notify, resolve, filenamify } from '#src/util.js';
 import { mkdirSync } from 'node:fs';
-import { launchContext } from '#src/browser.js';
+import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
 import { FingerprintInjector } from 'fingerprint-injector';
@@ -29,6 +29,31 @@ export const CHECKIN_BTN_CSS = 'button[data-exp*="Daily_checkin_btn"], [class*="
 // Button text meaning "already checked in today" (fr). "Pointer" (check in)
 // must not match, "Pointé" (checked in) must.
 export const SIGNED_TEXT_RX = /demain|déjà|revenir|revenez|\bpointé/i;
+// Whole-card text check for the redesigned page, where "Revenez demain pour
+// plus de récompenses" can sit outside the button. Exact phrases only: the
+// card may also show tomorrow's reward ("Demain …") while today is still
+// claimable, so SIGNED_TEXT_RX's bare "demain" must not be used on card text.
+// No trailing \b after "pointé": JS \b is ASCII-only, so it never matches after é.
+export const CARD_SIGNED_RX = /\brevenez demain\b|\bdéjà pointé|\balready checked in\b/i;
+
+// A container-wide DNS outage (net::ERR_NAME_NOT_RESOLVED on every host,
+// 2026-12-15 18:00 run) failed the whole Joybuy script at the first goto.
+// Recoverable navigation errors get one delayed retry so a transient blip
+// doesn't kill the run — same policy as EPIC_NAV / GOG_NAV, but only the
+// transport family: a genuine DOM/login error must throw at once so real
+// bugs aren't masked. Modelled on epic-games.js#isRecoverableEpicPageError.
+const isRecoverableJoybuyNavError = err => {
+  const msg = String(err?.message || err);
+  return (/Target (page, context or browser|page|context|browser) has been closed/i).test(msg)
+    || (/Target crashed/i).test(msg)
+    || (/interrupted by another navigation/i).test(msg)
+    || (/net::ERR_/i).test(msg)
+    || isNetworkErrorMessage(msg);
+};
+
+// Retry policy shared by this site's top-level navigations (auth + coins).
+// Joybuy is a single-page portal, so both gotos get the same treatment.
+const JOYBUY_NAV = { attempts: 2, backoffMs: 30000, isRecoverable: isRecoverableJoybuyNavError, siteId: 'joybuy' };
 
 /**
  * Robust HTML / Next.js SSR hydration parser for Joybuy JoyPoints portal.
@@ -323,7 +348,7 @@ if (isDirectRun) {
 
     for (let attempt = 0; attempt <= MAX_RELOADS; attempt++) {
       if (attempt === 0) {
-        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await gotoWithRetry(page, url, JOYBUY_NAV);
       } else {
         log.info(`Page stuck loading; reloading (attempt ${attempt}/${MAX_RELOADS})`);
         await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
@@ -412,15 +437,29 @@ if (isDirectRun) {
         );
       }
 
-      const emailInput = page.locator('input[type="email"], input[name*="email" i], input[placeholder*="email" i], input[id*="email" i]').first();
+      // Joybuy's redesigned login (stream-page-id=NewLogin) has no email input —
+      // just a single text field labelled "E-mail/Téléphone". Fill it, then click
+      // "Continuer" to advance to the password step. The locator click does not
+      // trigger the SPA transition; a native click via page.evaluate does.
+      const emailInput = page.locator('input[placeholder*="mail" i], input[placeholder*="téléphone" i], input[type="email"], input[name*="email" i], input[id*="email" i]').first();
       if (await emailInput.isVisible({ timeout: 5000 }).catch(() => false)) {
         await emailInput.fill(email);
         await emailInput.blur();
-      }
-
-      const nextBtn = page.locator('button:has-text("Continuer"), button:has-text("Suivant"), button:has-text("Next"), button:has-text("Continue")').first();
-      if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await nextBtn.click({ force: true });
+        // Click "Continuer" via a native click so the SPA actually advances.
+        const advanced = await page.evaluate(() => {
+          const btns = Array.from(document.querySelectorAll('button'));
+          // Whole-label match on a visible button, so "Continuer avec Google" and
+          // other social-login buttons can never be picked by mistake.
+          const b = btns.find(x => x.offsetParent !== null && (/^(continuer|suivant|next|continue)$/i).test((x.innerText || '').trim()));
+          if (!b) return false;
+          b.click();
+          return true;
+        }).catch(() => false);
+        if (!advanced) {
+          const nextBtn = page.locator('button:has-text("Continuer"), button:has-text("Suivant"), button:has-text("Next"), button:has-text("Continue")').first();
+          if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click({ force: true });
+        }
+        await page.waitForTimeout(1500);
       }
 
       const password = cfg.joybuy_password || cfg.password || await prompt({ type: 'password', message: 'Enter Joybuy password' });
@@ -428,9 +467,17 @@ if (isDirectRun) {
         const pwdInput = page.locator('input[type="password"]').first();
         if (await pwdInput.isVisible({ timeout: 5000 }).catch(() => false)) {
           await pwdInput.fill(password);
-          const submitBtn = page.locator('button:has-text("Se connecter"), button:has-text("Sign in"), button:has-text("Log in"), button[type="submit"]').first();
-          if (await submitBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await submitBtn.click({ force: true });
+          // Native click so the SPA submits.
+          const submitted = await page.evaluate(() => {
+            const btns = Array.from(document.querySelectorAll('button'));
+            const b = btns.find(x => x.offsetParent !== null && (/^(se connecter|sign in|log in)$/i).test((x.innerText || '').trim()));
+            if (!b) return false;
+            b.click();
+            return true;
+          }).catch(() => false);
+          if (!submitted) {
+            const submitBtn = page.locator('button:has-text("Se connecter"), button:has-text("Sign in"), button:has-text("Log in"), button[type="submit"]').first();
+            if (await submitBtn.isVisible({ timeout: 2000 }).catch(() => false)) await submitBtn.click({ force: true });
           }
         }
       }
@@ -455,11 +502,18 @@ if (isDirectRun) {
       }
 
       if (!page.url().includes('joypoints')) {
-        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await gotoWithRetry(page, url, JOYBUY_NAV);
       }
 
       context.setDefaultTimeout(cfg.debug ? 0 : cfg.timeout);
-      log.ok('Logged in to Joybuy!');
+      // Only report success once we actually landed on the JoyPoints page; the
+      // old code logged this unconditionally, hiding a failed login behind a
+      // false "Logged in!" (the unknown-state dump then followed anyway).
+      if (page.url().includes('joypoints')) {
+        log.ok('Logged in to Joybuy!');
+      } else {
+        log.warn('Joybuy login may not have completed — not on the JoyPoints page yet.');
+      }
     }
   };
 
@@ -564,7 +618,15 @@ if (isDirectRun) {
 
     // Check if the checkmark icon is rendered inside the button (rendered only when SIGNED)
     const hasCheckedContent = await page.locator('[class*="DailyCheckin_checkedContent"], [class*="checkedContent"]').first().isVisible({ timeout: 500 }).catch(() => false);
-    const hasTomorrowText = SIGNED_TEXT_RX.test(currentBtnText);
+    // The redesigned page can render "Revenez demain pour plus de récompenses"
+    // (already checked in) on a non-button element when the check-in button is
+    // absent. Scan the check-in card's text so that state is recognised without
+    // a visible button. Card only, never the whole page: a false "signed" here
+    // silently skips the day's check-in. (Ported from #206, Blackbol.)
+    const cardText = await page.locator('[class*="CheckInCard"], [class*="CalenderCard"], [class*="DailyCheckin"]').first()
+      .textContent({ timeout: 1000 }).catch(() => '');
+    const cardSignedText = CARD_SIGNED_RX.test(String(cardText || '').replace(/\s+/g, ' '));
+    const hasTomorrowText = SIGNED_TEXT_RX.test(currentBtnText) || cardSignedText;
     const isSignedState = checkInState === 5 || parsed.isAlreadyDone;
     // Only trusted when the page gives no checkInState (redesign); the old
     // layout's state 1 means claimable even if the button renders disabled.
