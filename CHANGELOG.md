@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.8
+
+**No more false Epic failure on mobile giveaway weeks.** When Epic's free mobile game was listed on GamerPower, its link led to Epic's "Download Epic Games for Mobile" page instead of the game. The claimer queued that page as if it were a game, found no Get button, and reported `mobile?lang=en-US (failed: CTA never loaded)` on every run, even though the Android and iOS versions had already been claimed a minute earlier. GamerPower links are now only queued when they point to a game or bundle page; anything else is logged and skipped. The mobile games themselves are still found and claimed as before (with `EG_MOBILE` on).
+
+Reported with a fix by @amphoterism in #210.
+
+---
+
 ## What's new in 2.13.7
 
 **AliExpress missions work again on the redesigned coin page.** With missions on (`AE_MISSIONS=1`), every run stopped after a minute with "AliExpress missions stopped: page.waitForResponse: Timeout 60000ms exceeded" and did no missions. The coin page no longer loads its mission list when it opens. It only fetches it when you tap **Earn more coins** (the button that replaces Collect after the check-in), and the button the claimer used to open the mission panel is now the page's help link. The claimer now taps Earn more coins and does the missions from that panel. The check-in itself was never affected.

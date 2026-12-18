@@ -10,6 +10,7 @@ import { siteVersion } from '#src/sites.js';
 import { getMobileGames } from '#src/epic-games-mobile.js';
 import { checkEpicAccountSession, resumeEpicAccountSwitcher } from '#src/epic-session.js';
 import { waitCtaOrRegionLock } from '#src/epic-region.js';
+import { isEpicProductUrl } from '#src/epic-url.js';
 import { fetchGamerPowerGiveaways, filterFor as filterGpFor, resolveGamerPowerHref, unhandledPlatforms as gpUnhandled } from '#src/gamerpower.js';
 import { fetchFGFPosts, filterFor as filterFgfFor, unhandledPlatforms as fgfUnhandled, cleanTitle as fgfClean } from '#src/freegamefindings.js';
 
@@ -524,7 +525,15 @@ try {
       if (cfg.debug) console.debug(`GamerPower (Epic): ${gpEpic.length} entry/entries`);
       for (const entry of gpEpic) {
         const resolved = await resolveGamerPowerHref(context, entry.open_giveaway_url, 'epic-games');
-        if (resolved) {
+        if (resolved && !isEpicProductUrl(resolved)) {
+          // GamerPower links some giveaways to an Epic landing page instead
+          // of a product page: mobile games resolve to /mobile ("Download
+          // Epic Games for Mobile"), which has no Get button. Its slug
+          // ("mobile") matched nothing already queued, so it was claimed as
+          // a game and failed with "CTA never loaded" (#210). The real
+          // product pages come from the mobile collector / Free Now tiles.
+          log.info(`GamerPower → ${entry.title}: ${resolved} is not a product page, skipped`);
+        } else if (resolved) {
           // Some resolved hrefs land on a region-locale subpath
           // (e.g. /en-US/p/) — Epic redirects between locales freely, so
           // we don't normalise.
