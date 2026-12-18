@@ -165,10 +165,10 @@ export const SITES = [
     subtitle: null,
     script: platformScript('prime-gaming'),
     claimOrder: 2,
-    // Getter so PG_BASE_URL takes effect at access time. Reads on each
-    // cookie-import (src/panel/panel.js#deriveTargetHost) and each
-    // panel-opened browser-login — both happen long after module load,
-    // so this resolves to the live cfg value without a restart.
+    // Getter so the Luna base URL is read at access time. cfg is a
+    // module-load snapshot, so the panel refreshes cfg.pg_base_url from the
+    // live config (syncLiveSiteUrls in src/panel/panel.js) before its cookie
+    // import, Check and login browser use this (#211). Runners start fresh.
     get loginUrl() { return `${cfg.pg_base_url}/claims`; },
     get browserDir() { return cfg.dir.browser; },
     contextOptions: null,

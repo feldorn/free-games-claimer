@@ -356,6 +356,7 @@ async function launchSite(siteId) {
   }
   const site = SITES[siteId];
   if (!site) throw new Error(`Unknown site: ${siteId}`);
+  syncLiveSiteUrls();
 
   console.log(`[${datetime()}] Launching browser for ${site.name}...`);
 
@@ -436,6 +437,7 @@ async function checkSiteStatus(siteId) {
   if (busy) return { error: `Browser profile busy — ${busy}.` };
 
   checkInProgress = true;
+  syncLiveSiteUrls();
   console.log(`[${datetime()}] Checking session status for ${site.name} (headless)...`);
 
   let context;
@@ -476,6 +478,21 @@ async function checkSiteStatus(siteId) {
 // browserDir, then re-runs checkSiteStatus to confirm the session was
 // activated. Used by the Sessions-tab "↑ Cookie" button on each card.
 const COOKIE_MAX_COUNT = 500;
+
+// Prime's loginUrl getter reads cfg.pg_base_url, and cfg is a module-load
+// snapshot. Without this a Luna base URL saved in Settings (e.g.
+// https://luna.amazon.co.uk) never reached the panel's cookie import, Check
+// or login browser until a restart, so the import kept rejecting .amazon.co.uk
+// cookies as "no cookies for luna.amazon.com" (#211). Same normalization as
+// src/config.js. Called before every panel use of a site's loginUrl.
+function syncLiveSiteUrls() {
+  try {
+    const base = describeConfig().effective?.services?.['prime-gaming']?.baseUrl;
+    cfg.pg_base_url = String(base || 'https://luna.amazon.com').replace(/\/+$/, '');
+  } catch (e) {
+    console.error(`[${datetime()}] could not read Luna base URL from config: ${e.message}`);
+  }
+}
 const COOKIE_MAX_BYTES = 256 * 1024;
 
 function normalizeCookieEntry(c) {
@@ -507,6 +524,7 @@ function normalizeCookieEntry(c) {
 async function importSiteCookies(siteId, rawCookies) {
   const site = SITES[siteId];
   if (!site) throw new Error(`Unknown site: ${siteId}`);
+  syncLiveSiteUrls();
   if (!site.loginUrl) throw new Error(`${site.name} has no login flow — cookie import doesn't apply`);
 
   const busy = browserBusy({ allowActiveBrowser: true });
@@ -541,7 +559,13 @@ async function importSiteCookies(siteId, rawCookies) {
   });
   if (!matches.length) {
     const sample = normalized[0].domain;
-    throw new Error(`no cookies for ${targetHost} (uploaded cookies appear to be for ${sample})`);
+    // Prime on a country Amazon (amazon.co.uk, amazon.de, ...): point the
+    // user at the Luna base URL setting instead of a bare mismatch (#211).
+    const amazonRx = /(?:^|\.)(amazon\.[a-z.]+)$/i;
+    const amazonCookie = siteId === 'prime-gaming' ? normalized.find(c => amazonRx.test(c.domain.replace(/^\./, ''))) : null;
+    const amazon = amazonCookie && amazonRx.exec(amazonCookie.domain.replace(/^\./, ''))[1].toLowerCase();
+    const hint = amazon ? ` — your cookies are for ${amazon}: set Settings → Prime Gaming → Luna base URL to the Luna address your browser uses (likely https://luna.${amazon}), save, and import again` : '';
+    throw new Error(`no cookies for ${targetHost} (uploaded cookies appear to be for ${sample})${hint}`);
   }
 
   console.log(`[${datetime()}] Importing ${normalized.length} cookie(s) into ${site.name} profile (${matches.length} match host ${targetHost})`);
@@ -3265,6 +3289,7 @@ async function getState() {
     .reduce((a, b) => (!a || b.getTime() < a.getTime() ? b : a), null);
 
   const msState = msScheduled ? (msTodayState || readMsScheduleToday()) : null;
+  syncLiveSiteUrls(); // Sessions card ↗ link for Prime follows the Luna base URL
 
   return {
     // v2.11.12: Web-UI auth state — the client refreshes AUTH_ENABLED

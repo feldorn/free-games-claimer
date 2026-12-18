@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.11
+
+**Prime cookie import works on country Amazon stores without a restart.** If your Amazon account lives on a country store such as amazon.co.uk, the Prime card's cookie import refused your cookies with "no cookies for luna.amazon.com". The fix was always to set Settings → Prime Gaming → **Luna base URL** to your country's Luna address (for example `https://luna.amazon.co.uk`), but the panel only picked that setting up after a container restart, so saving it and importing again still failed. The cookie import, the Check button, the login browser and the Sessions card link now use the saved address straight away. When the import does reject Amazon cookies from another country, the error now names the store and points at that setting.
+
+Reported by @aiday555 in #211.
+
+---
+
 ## What's new in 2.13.10
 
 **Steam failures now show in the run totals.** Steam's run summary never reported a failed count, so a free game the claimer couldn't add (for example when its page had no "Add to Account" button) logged a red ✗ while the run still looked clean on the Stats and Logs tabs. Those failures now count, mark the run as having errors, and trigger the Steam notification on their own, as an action item. This is the same fix 2.13.9 made for Epic.
