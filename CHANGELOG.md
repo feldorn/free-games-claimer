@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.9
+
+**A game Epic couldn't load now counts as failed.** When a game's page never showed its Get button, the Epic runner logged a red ✗ for it, but the run summary still said 0 failed and the Stats and Logs tabs marked the run as a clean success. If nothing else was claimed that day, you weren't notified about it either. These failures now count: game pages that never load, pages that fail to open, and games stuck behind Epic's age gate. They appear in the run's failed total, mark the run as having errors, and trigger the Epic notification on their own, sent as an action item even in "actions only" notification mode.
+
+---
+
 ## What's new in 2.13.8
 
 **No more false Epic failure on mobile giveaway weeks.** When Epic's free mobile game was listed on GamerPower, its link led to Epic's "Download Epic Games for Mobile" page instead of the game. The claimer queued that page as if it were a game, found no Get button, and reported `mobile?lang=en-US (failed: CTA never loaded)` on every run, even though the Android and iOS versions had already been claimed a minute earlier. GamerPower links are now only queued when they point to a game or bundle page; anything else is logged and skipped. The mobile games themselves are still found and claimed as before (with `EG_MOBILE` on).
