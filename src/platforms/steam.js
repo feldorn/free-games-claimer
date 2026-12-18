@@ -84,6 +84,10 @@ if (!cfg.debug) context.setDefaultTimeout(cfg.timeout);
 await page.setViewportSize({ width: cfg.width, height: cfg.height });
 
 const notify_games = [];
+// Per-game failures are 'failed' or 'failed: <reason>' (e.g. 'failed: no
+// claim button'). Matching only the bare status left the reason variants out
+// of the run summary and out of the notification trigger.
+const isFailedStatus = status => typeof status === 'string' && status.startsWith('failed');
 const qualityTally = newQualityTally(); // v2.12.0 (#148)
 let user;
 
@@ -864,6 +868,7 @@ try {
     skipped,
     display: 'alreadyOwned',
     alreadyOwned: existed,
+    failed: new Set(notify_games.filter(g => isFailedStatus(g.status)).map(g => g.title)).size,
   });
   // v2.12.0 (#148): one aggregate line per run when the gate ran at all
   // (per feedback_aggregate_log_verbosity). Silent no-op when disabled.
@@ -1017,11 +1022,11 @@ try {
   if (error.message && process.exitCode != 130) await notify(`steam failed: ${error.message.split('\n')[0]}`, { attachLatestScreenshot: true });
 } finally {
   await db.write();
-  if (notify_games.filter(g => g.status === 'claimed' || g.status === 'failed' || g.status === 'action').length) {
+  if (notify_games.filter(g => g.status === 'claimed' || isFailedStatus(g.status) || g.status === 'action').length) {
     // Tag as 'summary' only when nothing in the list needs user action —
     // failures promote it back to 'action' so xh43k's "actions only"
     // mode still surfaces them. (#31)
-    const hasActionable = notify_games.some(g => g.status === 'failed' || g.status === 'action');
+    const hasActionable = notify_games.some(g => isFailedStatus(g.status) || g.status === 'action');
     await notify(`steam (${user}):<br>${html_game_list(notify_games)}`, { kind: hasActionable ? 'action' : 'summary' });
   }
 }

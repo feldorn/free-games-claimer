@@ -4,6 +4,12 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.10
+
+**Steam failures now show in the run totals.** Steam's run summary never reported a failed count, so a free game the claimer couldn't add (for example when its page had no "Add to Account" button) logged a red ✗ while the run still looked clean on the Stats and Logs tabs. Those failures now count, mark the run as having errors, and trigger the Steam notification on their own, as an action item. This is the same fix 2.13.9 made for Epic.
+
+---
+
 ## What's new in 2.13.9
 
 **A game Epic couldn't load now counts as failed.** When a game's page never showed its Get button, the Epic runner logged a red ✗ for it, but the run summary still said 0 failed and the Stats and Logs tabs marked the run as a clean success. If nothing else was claimed that day, you weren't notified about it either. These failures now count: game pages that never load, pages that fail to open, and games stuck behind Epic's age gate. They appear in the run's failed total, mark the run as having errors, and trigger the Epic notification on their own, sent as an action item even in "actions only" notification mode.
