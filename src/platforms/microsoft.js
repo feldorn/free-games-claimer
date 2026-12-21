@@ -932,7 +932,42 @@ async function isNewMsUi(page) {
 // mzernetsch also observed that card clicks fire through to Bing even
 // when the section is collapsed, so this expansion is a best-effort
 // UX-nicety + defensive step, not a functional prerequisite.
-async function expandNewMsUiSection(page, ariaLabel) {
+//
+// #213 (NinjaArmy36, 2026-12): some accounts render sections as react-aria
+// Disclosures. A collapsed section's panel carries `hidden="until-found"`,
+// its trigger is `button[slot="trigger"]` with no aria-label (the label
+// path above matches nothing), and cards inside the hidden panel can't be
+// clicked: every click timed out. When the panel itself is hidden, click
+// the section's own trigger and wait for the panel to show. Keyed off the
+// panel's `hidden` attribute, not aria-expanded, which #110 found unreliable,
+// so an already-open section is never toggled shut.
+async function expandNewMsUiSection(page, sectionId, ariaLabel) {
+  const hiddenSel = `#${sectionId} .react-aria-DisclosurePanel[hidden]`;
+  try {
+    const hiddenPanel = page.locator(hiddenSel).first();
+    if (await hiddenPanel.count() > 0) {
+      // The panel's own trigger (aria-controls = panel id), else the
+      // section's first disclosure trigger.
+      const panelId = await hiddenPanel.getAttribute('id', { timeout: 3000 }).catch(() => null);
+      let trigger = panelId ? page.locator(`#${sectionId} button[aria-controls="${panelId}"]`).first() : null;
+      if (!trigger || await trigger.count() === 0) trigger = page.locator(`#${sectionId} button[slot="trigger"]`).first();
+      if (await trigger.count() === 0) {
+        log.info(`New-UI section ${sectionId} is collapsed and has no toggle button — its cards may not be clickable`);
+        return;
+      }
+      await trigger.click({ timeout: 5000 });
+      await page.locator(hiddenSel).first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+      if (await page.locator(hiddenSel).count() > 0) {
+        log.info(`New-UI section ${sectionId} still collapsed after clicking its toggle — its cards may not be clickable`);
+      } else {
+        log.info(`New-UI section ${sectionId} was collapsed — expanded it`);
+      }
+      await page.waitForTimeout(600); // let the transition settle
+      return;
+    }
+  } catch (e) {
+    log.info(`New-UI section ${sectionId}: expanding failed (${String(e.message || e).split('\n')[0]}) — trying the labelled toggle`);
+  }
   try {
     const sel = `[aria-label="${ariaLabel}"]:not(:has(.rotate-180))`;
     const loc = page.locator(sel).first();
@@ -940,6 +975,19 @@ async function expandNewMsUiSection(page, ariaLabel) {
     await loc.click({ timeout: 3000 });
     await page.waitForTimeout(600); // let the transition settle
   } catch { /* section may already be open or use a different toggle shape */ }
+}
+
+// Playwright errors are "<summary>\nCall log:\n  - step\n  - step ...".
+// The first line alone ("Timeout 10000ms exceeded.") hides which check
+// kept failing (visible / enabled / receives events); the last call-log
+// step names it (#213).
+function clickErrorDetail(e) {
+  const lines = String(e?.message || e).split('\n').map(l => l.trim().replace(/^-\s*/, '')).filter(Boolean);
+  // Skip the retry bookkeeping ("retrying click action", "waiting 500ms",
+  // "N × ...") to reach the step that says why it kept failing.
+  const steps = lines.slice(1).filter(l => l !== 'Call log:' && !/^(retrying\b|waiting \d+ms$|\d+ ×)/.test(l));
+  const last = steps[steps.length - 1];
+  return last ? `${lines[0]} (last step: ${last.slice(0, 160)})` : lines[0];
 }
 
 // Click every pending activity card on the redesigned MS Rewards UI
@@ -980,7 +1028,7 @@ async function clickNewUiActivityCards(page) {
     }
     await delay(2000);
     await dismissDashboardPopup(page);
-    await expandNewMsUiSection(page, ariaLabel);
+    await expandNewMsUiSection(page, label, ariaLabel);
     const cards = await page.locator(selector).elementHandles();
     log.info(`New-UI activity cards on ${label}: ${cards.length} pending candidate(s)`);
     for (let i = 0; i < cards.length; i++) {
@@ -1003,7 +1051,7 @@ async function clickNewUiActivityCards(page) {
           await delay(randomMs(15));
         } catch (e2) {
           errors++;
-          log.warn(`Card #${i + 1} on ${label} click failed: ${e2.message.split('\n')[0]}`);
+          log.warn(`Card #${i + 1} on ${label} click failed: ${clickErrorDetail(e2)}`);
           // Once per run, on the first failure, capture the page state +
           // the failing card's outerHTML + boundingBox. Matches the
           // old-UI diagnostic pattern below (~line 1023) so we get the
