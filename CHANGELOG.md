@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.13
+
+**Microsoft Rewards closes the "About" box that can open when a collapsed dashboard section is expanded.** On some accounts, right after the claimer opened the collapsed Daily set section (new in 2.13.12), an "About Daily set" box was open on top of it. While that box is open the rest of the page is inert, so all three Daily set card clicks still timed out with `<body> intercepts pointer events`, and the points for those cards were missed. The claimer now closes the box after opening a collapsed section (its Close button, or Escape if it has none), and again before it retries a card that failed to click. As a precaution it also clicks a collapsed section's toggle near its right edge instead of its middle, so the pointer isn't left where the header re-renders (it falls back to the plain click if that fails). A section that is already open is not touched.
+
+Reported and fixed by @NinjaArmy36 in #213.
+
+---
+
 ## What's new in 2.13.12
 
 **Microsoft Rewards opens collapsed dashboard sections before clicking their cards.** On some accounts the redesigned Rewards dashboard shows the Daily set section collapsed. The claimer couldn't find that section's expand button, because it has no label on those accounts, so the cards stayed hidden and all three Daily set clicks timed out every day. The claimer now opens any collapsed section using its own expand button, whatever the language, and only when the section is actually closed, so a section that is already open is never closed by mistake. If a section can't be opened, the log says so. A failed card click now also logs the reason Playwright gave, for example `element is not visible`, instead of just "Timeout exceeded".

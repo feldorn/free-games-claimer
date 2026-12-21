@@ -6,6 +6,7 @@ import { delay, datetime, prompt, notify, log, dataDir, jsonDb, isNetworkErrorMe
 import { cfg } from '#src/config.js';
 import { describeConfig } from '#src/app-config.js';
 import { siteVersion } from '#src/sites.js';
+import { toggleClickPosition, closeNewUiDialog } from '#src/ms-dom.js';
 
 const BING_REWARDS_URL = 'https://rewards.bing.com';
 const BING_URL = 'https://www.bing.com';
@@ -955,7 +956,15 @@ async function expandNewMsUiSection(page, sectionId, ariaLabel) {
         log.info(`New-UI section ${sectionId} is collapsed and has no toggle button — its cards may not be clickable`);
         return;
       }
-      await trigger.click({ timeout: 5000 });
+      // Click near the toggle's right edge, not its middle, so the pointer is
+      // not left mid-row while the header re-renders (#213). If that click
+      // fails (something covers the edge) and the section is still closed,
+      // fall back to the plain click.
+      const position = toggleClickPosition(await trigger.boundingBox().catch(() => null));
+      await trigger.click({ timeout: 5000, position }).catch(async e => {
+        if (!position || await page.locator(hiddenSel).count() === 0) throw e;
+        await trigger.click({ timeout: 5000 });
+      });
       await page.locator(hiddenSel).first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
       if (await page.locator(hiddenSel).count() > 0) {
         log.info(`New-UI section ${sectionId} still collapsed after clicking its toggle — its cards may not be clickable`);
@@ -963,6 +972,9 @@ async function expandNewMsUiSection(page, sectionId, ariaLabel) {
         log.info(`New-UI section ${sectionId} was collapsed — expanded it`);
       }
       await page.waitForTimeout(600); // let the transition settle
+      // If the "About" box opened anyway, close it: while it is open every
+      // card click lands on <body> (#213).
+      if (await closeNewUiDialog(page, 1500)) log.info(`New-UI section ${sectionId}: closed the "About" box that opened with it`);
       return;
     }
   } catch (e) {
@@ -1042,7 +1054,7 @@ async function clickNewUiActivityCards(page) {
         await delay(ms);
       } catch (e) {
         // Popup interception is the common cause — dismiss and try once more.
-        const dismissed = await dismissDashboardPopup(page);
+        const dismissed = await dismissDashboardPopup(page) || await closeNewUiDialog(page);
         try {
           await cards[i].click({ timeout: 10000 });
           clicked++;
