@@ -10,6 +10,8 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 Reported and fixed by @NinjaArmy36 in #213.
 
+**Faster container start when the browser caches are large.** At every start the container set the owner of every file in `data/` (`chown -R`) before the panel came up. The browser profiles' caches can hold well over 100,000 files (1.5 GB and 159,000 files in one profile here), so on slower storage such as a NAS or Unraid this took several minutes, and Docker could mark the container unhealthy and kill it before the panel started. Startup now changes only the files that don't already belong to the claimer's user, and skips cache folders it already owns. The browsers' HTTP cache is also capped at 100 MB per profile, so it doesn't grow back to gigabytes. A cache that is already larger shrinks on its own as the browser uses it; deleting the `Cache` folders in `data/browser*/Default/` frees the space right away. Logins and cookies are not stored in those folders. Reported by @xh43k in #217.
+
 ---
 
 ## What's new in 2.13.12

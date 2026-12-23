@@ -51,7 +51,18 @@ if [ "$(id -u)" = "0" ] && [ -n "$PUID" ]; then
   rm -rf /home/fgc/.vnc/*.pid /home/fgc/.vnc/*.log 2>/dev/null || true
   # Make sure paths the runtime user needs to write are owned by them.
   mkdir -p /fgc/data /home/fgc/.vnc /home/fgc/.cache
-  chown -R "$PUID:$PGID" /fgc/data /home/fgc
+  chown -R "$PUID:$PGID" /home/fgc
+  # data/ holds the Chromium profiles, whose caches can reach 100k+ files.
+  # chown -R touched every one of them on every start, which took minutes on
+  # slow storage (NAS, Unraid) and got the container marked unhealthy before
+  # the panel started (#217). Change only what is not already owned by fgc,
+  # and skip cache folders fgc already owns (disposable; Chromium rebuilds
+  # them). After a PUID/PGID change they are still walked once.
+  find /fgc/data \
+    -type d \( -name Cache -o -name 'Code Cache' -o -name GPUCache -o -name GrShaderCache \
+      -o -name ShaderCache -o -name DawnGraphiteCache -o -name DawnWebGPUCache \) \
+    -user "$PUID" -group "$PGID" -prune \
+    -o \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} + || true
   # The browser cache is read-only at runtime (binaries only). The Dockerfile
   # already sets a+rX on /usr/local/share/ms-playwright; only run chmod -R when
   # the runtime user actually cannot traverse or execute it (e.g. a custom bind

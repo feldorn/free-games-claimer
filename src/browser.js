@@ -19,6 +19,13 @@ import path from 'node:path';
 // options rather than baked in, so migrating a script does not change what it
 // launches.
 
+// Chromium's HTTP cache cap per profile, in bytes. Left to itself the cache
+// grows to GBs and 100k+ files per profile (1.5 GB / 159k files seen in the
+// shared profile), and the entrypoint's ownership walk over data/ then takes
+// minutes on slow storage, so the container is marked unhealthy before the
+// panel starts (#217). Pages reload faster with a cache, so keep a modest one.
+const DISK_CACHE_BYTES = 100 * 1024 * 1024;
+
 /**
  * Launch a persistent Chromium context with the shared scraper defaults.
  *
@@ -59,7 +66,8 @@ export async function launchContext(siteId, {
     recordVideo: record ? { dir: 'data/record/', size: { width: cfg.width, height: cfg.height } } : undefined, // will record a .webm video for each page navigated
     recordHar: record ? { path: `data/record/${recordPrefix}-${filenamify(datetime())}.har` } : undefined, // network requests/responses, importable in Chrome devtools
     handleSIGINT: false, // handled ourselves via handleSIGINT(context) so recordings flush on Ctrl-C
-    args: ['--hide-crash-restore-bubble', ...localeArgs(locale), ...extraArgs],
+    // Cap Chromium's HTTP cache (#217): uncapped it grows to GBs and 100k+ files.
+    args: ['--hide-crash-restore-bubble', `--disk-cache-size=${DISK_CACHE_BYTES}`, ...localeArgs(locale), ...extraArgs],
     ...contextOptions,
   });
   if (sigint) handleSIGINT(context);
