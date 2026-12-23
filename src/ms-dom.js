@@ -26,7 +26,8 @@ export function toggleClickPosition(box) {
 // that long for a box that is still opening. Resolves true when a box was
 // open and is now closed, false when there was none (or it would not close).
 export async function closeNewUiDialog(page, waitMs = 0) {
-  const dialog = page.locator(NEW_UI_DIALOG_SEL).first();
+  // :visible so a hidden dialog earlier in the DOM doesn't shadow the open one.
+  const dialog = page.locator(`${NEW_UI_DIALOG_SEL}:visible`).first();
   if (waitMs) await dialog.waitFor({ state: 'visible', timeout: waitMs }).catch(() => {});
   if (!await dialog.isVisible().catch(() => false)) return false;
   const close = dialog.locator('button[slot="close"], button[aria-label*="lose" i]').first();

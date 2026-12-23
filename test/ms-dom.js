@@ -67,7 +67,7 @@ const card = () => page.locator('#panel a').first();
 const boxes = () => page.locator('section[role="dialog"]').count();
 const hash = () => page.evaluate(() => location.hash);
 const expand = () => page.locator('#dailyset button[slot="trigger"]').click();
-const boxOpens = () => page.locator('section[role="dialog"]').waitFor({ state: 'visible', timeout: 2000 });
+const boxOpens = () => page.locator('section[role="dialog"]:visible').waitFor({ state: 'visible', timeout: 2000 });
 
 await test('toggleClickPosition: right edge of a wide toggle, default for a small or unknown one', () => {
   assert.deepEqual(toggleClickPosition({ width: 400, height: 48 }), { x: 376, y: 24 });
@@ -131,6 +131,16 @@ await test('closeNewUiDialog does nothing when no box is open', async () => {
 await test('closeNewUiDialog leaves a hidden dialog alone', async () => {
   await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<section role="dialog" hidden>x</section>'));
   assert.equal(await closeNewUiDialog(page), false);
+});
+
+await test('closeNewUiDialog closes the open box when a hidden dialog comes first', async () => {
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<section role="dialog" hidden>x</section>'));
+  await expand();
+  await boxOpens();
+  assert.equal(await closeNewUiDialog(page), true);
+  assert.equal(await page.locator('section[role="dialog"]:visible').count(), 0);
+  await card().click({ timeout: 2000 });
+  assert.equal(await hash(), '#card1');
 });
 
 await browser.close();

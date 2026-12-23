@@ -743,7 +743,7 @@ export const SITES = [
   {
     id: 'microsoft',
     name: 'Microsoft Rewards',
-    version: '2.4',
+    version: '2.5',
     subtitle: 'Runs both desktop and mobile sessions in one script.',
     script: platformScript('microsoft'),
     claimOrder: 9,
