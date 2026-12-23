@@ -60,6 +60,44 @@ const PRIME_NAV = {
   label: 'Luna', // Amazon's name for the host; the registry only knows "Prime Gaming"
 };
 
+// Luna loaded without its header twice (#218): save what the page did show, so
+// a report tells a blocked/error page from changed markup. These lines end up
+// in public issue reports: no URL query (session tokens), emails masked.
+async function dumpHeaderMissing() {
+  try {
+    const file = screenshot('failed', `no-header_${filenamify(datetime())}.png`);
+    await page.screenshot({ path: file, timeout: 15000 });
+    log.info(`Screenshot: ${file}`);
+  } catch (e) {
+    log.info(`Screenshot failed: ${String(e?.message || e).split('\n')[0]}`);
+  }
+  try {
+    // evaluate() has no timeout of its own; don't let a wedged page hang the run.
+    const info = await Promise.race([
+      page.evaluate(() => {
+        const clean = s => (s || '').replace(/\s+/g, ' ').trim().replace(/\S+@\S+/g, '<email>');
+        return {
+          title: clean(document.title).slice(0, 80),
+          h1: clean(document.querySelector('h1')?.textContent).slice(0, 80),
+          buttons: Array.from(document.querySelectorAll('button, [role=button]'))
+            .filter(b => b.offsetParent !== null)
+            .map(b => clean(b.textContent).slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 12),
+          body: clean(document.body?.innerText).slice(0, 200),
+        };
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('page did not respond within 10s')), 10000).unref()),
+    ]);
+    const { origin, pathname } = new URL(page.url());
+    log.info(`Page: ${origin}${pathname}, title "${info.title}", h1 "${info.h1}"`);
+    log.info(`Visible buttons (${info.buttons.length}): ${info.buttons.map(t => `"${t}"`).join(', ') || 'none'}`);
+    log.info(`Page text: "${info.body}"`);
+  } catch (e) {
+    log.info(`Page dump failed: ${String(e?.message || e).split('\n')[0]}`);
+  }
+}
+
 const notify_games = [];
 const qualityTally = newQualityTally(); // v2.12.0 (#148)
 const notify_pending = []; // separate list — sent in chunks to avoid Pushover body truncation
@@ -76,7 +114,13 @@ try {
   } catch {
     log.warn('Luna header did not render within 30s — reloading once');
     await gotoWithRetry(page, URL_CLAIM, PRIME_NAV);
-    await signInOrUser.waitFor({ timeout: 30000 });
+    try {
+      await signInOrUser.waitFor({ timeout: 30000 });
+    } catch (e) {
+      if (page.isClosed() || e.name !== 'TimeoutError') throw e;
+      await dumpHeaderMissing();
+      throw new Error('Luna page never showed a sign-in button or account name, even after a reload', { cause: e });
+    }
   }
   page.click('[aria-label="Cookies usage disclaimer banner"] button:has-text("Accept Cookies")').catch(_ => { }); // to not waste screen space when non-headless, TODO does not work reliably, need to wait for something else first?
   while (await page.locator('button:has-text("Sign in")').count() > 0) {
