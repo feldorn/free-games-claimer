@@ -76,14 +76,24 @@ async function dumpHeaderMissing() {
     const info = await Promise.race([
       page.evaluate(() => {
         const clean = s => (s || '').replace(/\s+/g, ' ').trim().replace(/\S+@\S+/g, '<email>');
+        // Links too: #218's reporter saw a "Sign in" at the top that our button
+        // selector never matched as visible. Tag and aria-label show what would.
+        const visible = sel => Array.from(document.querySelectorAll(sel))
+          .filter(el => el.getClientRects().length > 0)
+          .map(el => {
+            const text = clean(el.textContent).slice(0, 40);
+            const aria = clean(el.getAttribute('aria-label')).slice(0, 40);
+            return text || aria ? `<${el.tagName.toLowerCase()}> "${text}"${aria && aria !== text ? ` (aria-label "${aria}")` : ''}` : '';
+          })
+          .filter(Boolean)
+          .slice(0, 12);
         return {
           title: clean(document.title).slice(0, 80),
           h1: clean(document.querySelector('h1')?.textContent).slice(0, 80),
-          buttons: Array.from(document.querySelectorAll('button, [role=button]'))
-            .filter(b => b.offsetParent !== null)
-            .map(b => clean(b.textContent).slice(0, 40))
-            .filter(Boolean)
-            .slice(0, 12),
+          buttons: visible('button, [role=button]'),
+          links: visible('a:not([role=button])'),
+          hiddenSignIn: Array.from(document.querySelectorAll('button'))
+            .filter(b => /sign in/i.test(b.textContent) && b.getClientRects().length === 0).length,
           body: clean(document.body?.innerText).slice(0, 200),
         };
       }),
@@ -91,7 +101,9 @@ async function dumpHeaderMissing() {
     ]);
     const { origin, pathname } = new URL(page.url());
     log.info(`Page: ${origin}${pathname}, title "${info.title}", h1 "${info.h1}"`);
-    log.info(`Visible buttons (${info.buttons.length}): ${info.buttons.map(t => `"${t}"`).join(', ') || 'none'}`);
+    log.info(`Visible buttons (${info.buttons.length}): ${info.buttons.join(', ') || 'none'}`);
+    log.info(`Visible links (${info.links.length}): ${info.links.join(', ') || 'none'}`);
+    if (info.hiddenSignIn) log.info(`Hidden "Sign in" buttons: ${info.hiddenSignIn}`);
     log.info(`Page text: "${info.body}"`);
   } catch (e) {
     log.info(`Page dump failed: ${String(e?.message || e).split('\n')[0]}`);

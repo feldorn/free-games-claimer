@@ -6,7 +6,7 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ## What's new in 2.13.14
 
-**Prime Gaming saves what the page showed when Luna doesn't load properly.** Sometimes the Luna page opens without its sign-in button or account name, even after the claimer reloads it. The run then stopped with only `locator.waitFor: Timeout 30000ms exceeded`, which doesn't say whether Amazon blocked the page, showed an error or changed its layout. The claimer now saves a screenshot in `data/screenshots/prime-gaming/failed/`, logs the page's address, title, visible buttons and first lines of text (email addresses masked, address without its query part), and ends with a clear message. This doesn't prevent the failure, but it shows the cause.
+**Prime Gaming saves what the page showed when Luna doesn't load properly.** Sometimes the Luna page opens without its sign-in button or account name, even after the claimer reloads it. The run then stopped with only `locator.waitFor: Timeout 30000ms exceeded`, which doesn't say whether Amazon blocked the page, showed an error or changed its layout. In the reported case the account was logged out and the page did have a "Sign in" at the top, but not one the claimer recognized. The claimer now saves a screenshot in `data/screenshots/prime-gaming/failed/`, logs the page's address, title, visible buttons and links, and first lines of text (email addresses masked, address without its query part), and ends with a clear message. This doesn't prevent the failure, but it shows the cause.
 
 Prompted by @h1nnak's report in #218.
 
