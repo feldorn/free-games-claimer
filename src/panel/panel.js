@@ -4642,24 +4642,26 @@ ${THEME_ROOT_CSS}
   .rp-shortcuts button:hover { background: var(--surface-33); }
   .run-picker-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .run-picker-actions .btn { font-size: calc(13px * var(--font-scale)); padding: 8px 14px; }
+  /* Keep "cookie" out of the ids and classes here: ad blocker cookie-notice
+     lists hide elements such as #cookieModal on every site (#219). */
   /* Cookie-import modal — paste-or-upload entry, file input above the
      textarea, with a status line that flips between info / error /
      success below. Reuses the unsaved-modal overlay styling for
      consistency, just larger card to fit the textarea. */
-  .cookie-modal { position: fixed; inset: 0; background: var(--overlay-a65); z-index: 200; display: flex; align-items: center; justify-content: center; }
-  .cookie-modal-card { background: var(--surface-16); border: 1px solid var(--border-10); border-radius: var(--radius-lg); padding: 22px 24px; max-width: 580px; width: 92%; box-shadow: 0 8px 32px var(--overlay-a50); }
-  .cookie-modal-title { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text-28); margin-bottom: 10px; }
-  .cookie-modal-body { font-size: calc(14px * var(--font-scale)); color: var(--text-19); line-height: 1.5; margin-bottom: 18px; }
-  .cookie-modal-help { font-size: calc(12.5px * var(--font-scale)); color: var(--text-12); margin: 0 0 12px 0; }
-  .cookie-modal-body textarea { width: 100%; box-sizing: border-box; background: var(--surface-4); color: var(--text-25); border: 1px solid var(--border-8); border-radius: var(--radius-sm); padding: 8px 10px; font-family: var(--font-mono); font-size: calc(12px * var(--font-scale)); resize: vertical; margin-top: 8px; }
-  .cookie-modal-body textarea:focus { outline: none; border-color: var(--accent-13); }
-  .cookie-modal-body input[type="file"] { color: var(--text-19); font-size: calc(13px * var(--font-scale)); }
-  .cookie-modal-msg { font-size: calc(12px * var(--font-scale)); margin-top: 10px; min-height: 16px; }
-  .cookie-modal-msg.info  { color: var(--text-12); }
-  .cookie-modal-msg.error { color: var(--danger-12); }
-  .cookie-modal-msg.success { color: var(--ok-text); }
-  .cookie-modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-  .cookie-modal-actions .btn { font-size: calc(13px * var(--font-scale)); padding: 8px 14px; }
+  .import-modal { position: fixed; inset: 0; background: var(--overlay-a65); z-index: 200; display: flex; align-items: center; justify-content: center; }
+  .import-modal-card { background: var(--surface-16); border: 1px solid var(--border-10); border-radius: var(--radius-lg); padding: 22px 24px; max-width: 580px; width: 92%; box-shadow: 0 8px 32px var(--overlay-a50); }
+  .import-modal-title { font-size: calc(16px * var(--font-scale)); font-weight: 600; color: var(--text-28); margin-bottom: 10px; }
+  .import-modal-body { font-size: calc(14px * var(--font-scale)); color: var(--text-19); line-height: 1.5; margin-bottom: 18px; }
+  .import-modal-help { font-size: calc(12.5px * var(--font-scale)); color: var(--text-12); margin: 0 0 12px 0; }
+  .import-modal-body textarea { width: 100%; box-sizing: border-box; background: var(--surface-4); color: var(--text-25); border: 1px solid var(--border-8); border-radius: var(--radius-sm); padding: 8px 10px; font-family: var(--font-mono); font-size: calc(12px * var(--font-scale)); resize: vertical; margin-top: 8px; }
+  .import-modal-body textarea:focus { outline: none; border-color: var(--accent-13); }
+  .import-modal-body input[type="file"] { color: var(--text-19); font-size: calc(13px * var(--font-scale)); }
+  .import-modal-msg { font-size: calc(12px * var(--font-scale)); margin-top: 10px; min-height: 16px; }
+  .import-modal-msg.info  { color: var(--text-12); }
+  .import-modal-msg.error { color: var(--danger-12); }
+  .import-modal-msg.success { color: var(--ok-text); }
+  .import-modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .import-modal-actions .btn { font-size: calc(13px * var(--font-scale)); padding: 8px 14px; }
   /* Change-accounts confirm — small, two-button modal. */
   .relogin-modal { position: fixed; inset: 0; background: var(--overlay-a65); z-index: 200; display: flex; align-items: center; justify-content: center; }
   .relogin-modal-card { background: var(--surface-16); border: 1px solid var(--border-10); border-radius: var(--radius-lg); padding: 22px 24px; max-width: 460px; width: 90%; box-shadow: 0 8px 32px var(--overlay-a50); }
@@ -4678,8 +4680,8 @@ ${THEME_ROOT_CSS}
   /* Cookie-import button in the card-actions row. Styled like the other
      action buttons but in a slightly muted blue so it sits between
      Login (red) and Check (gray) in visual weight. */
-  .btn-cookie { background: var(--surface-36); color: var(--text-19); }
-  .btn-cookie:hover:not(:disabled) { background: var(--surface-40); color: var(--text-28); }
+  .btn-import { background: var(--surface-36); color: var(--text-19); }
+  .btn-import:hover:not(:disabled) { background: var(--surface-40); color: var(--text-28); }
   .toast { position: fixed; bottom: 20px; right: 20px; background: var(--surface-16); border: 1px solid var(--border-5); border-radius: var(--radius-lg); padding: 12px 20px; font-size: calc(14px * var(--font-scale)); z-index: 100; animation: slideIn 0.3s ease; max-width: 400px; }
   .toast.success { border-color: var(--accent-13); }
   .toast.error { border-color: var(--danger-12); }
@@ -4941,18 +4943,18 @@ ${THEME_ROOT_CSS}
     </div>
   </div>
 </div>
-<div class="cookie-modal" id="cookieModal" role="dialog" aria-modal="true" aria-labelledby="cookieModalTitle" style="display:none">
-  <div class="cookie-modal-card">
-    <div class="cookie-modal-title" id="cookieModalTitle">Import cookies — <span id="cookieModalSite"></span></div>
-    <div class="cookie-modal-body">
-      <p class="cookie-modal-help">Paste a JSON cookie export below, or upload a file. Compatible with EditThisCookie and Cookie-Editor browser extensions. Cookies whose domain doesn't match this site are rejected.</p>
-      <input type="file" id="cookieFileInput" accept=".json,application/json,.txt" />
-      <textarea id="cookiePasteInput" placeholder="Or paste JSON here..." rows="8"></textarea>
-      <div class="cookie-modal-msg" id="cookieModalMsg"></div>
+<div class="import-modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle" style="display:none">
+  <div class="import-modal-card">
+    <div class="import-modal-title" id="importModalTitle">Import cookies — <span id="importModalSite"></span></div>
+    <div class="import-modal-body">
+      <p class="import-modal-help">Paste a JSON cookie export below, or upload a file. Compatible with EditThisCookie and Cookie-Editor browser extensions. Cookies whose domain doesn't match this site are rejected.</p>
+      <input type="file" id="importFileInput" accept=".json,application/json,.txt" />
+      <textarea id="importPasteInput" placeholder="Or paste JSON here..." rows="8"></textarea>
+      <div class="import-modal-msg" id="importModalMsg"></div>
     </div>
-    <div class="cookie-modal-actions">
-      <button class="btn btn-cancel cookie-cancel">Cancel</button>
-      <button class="btn btn-run cookie-submit">Import</button>
+    <div class="import-modal-actions">
+      <button class="btn btn-cancel import-cancel">Cancel</button>
+      <button class="btn btn-run import-submit">Import</button>
     </div>
   </div>
 </div>
@@ -8794,7 +8796,7 @@ function render() {
       '<div class="status ' + statusClass + '">' + statusText + '</div>' +
       '<div class="card-actions">' +
         loginOrCheck +
-        '<button class="btn btn-cookie" onclick="openCookieModal(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Import cookies for this site (paste JSON or upload a file)">↑ Cookie</button>' +
+        '<button class="btn btn-import" onclick="openImportModal(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Import cookies for this site (paste JSON or upload a file)">↑ Cookie</button>' +
         '<button class="btn btn-run-single" onclick="runSite(\\'' + s.id + '\\')" ' + (disabled ? 'disabled' : '') + ' title="Run this service now">Run</button>' +
       '</div>' +
     '</div>';
@@ -9223,43 +9225,43 @@ async function checkAll() {
 // the client before sending so trivial typos surface fast, then
 // dispatch to /api/site/cookies which handles domain validation,
 // addCookies, and a follow-up checkSiteStatus.
-let cookieModalSiteId = null;
-function openCookieModal(siteId) {
-  cookieModalSiteId = siteId;
+let importModalSiteId = null;
+function openImportModal(siteId) {
+  importModalSiteId = siteId;
   const site = state.sites.find(s => s.id === siteId);
   if (!site) return;
-  const modal = document.getElementById('cookieModal');
-  document.getElementById('cookieModalSite').textContent = site.name;
-  document.getElementById('cookieFileInput').value = '';
-  document.getElementById('cookiePasteInput').value = '';
+  const modal = document.getElementById('importModal');
+  document.getElementById('importModalSite').textContent = site.name;
+  document.getElementById('importFileInput').value = '';
+  document.getElementById('importPasteInput').value = '';
   setCookieMsg('', '');
   modal.style.display = 'flex';
   // Wire up the action buttons each open so closures capture the
   // current siteId without a global handler reference.
-  const cancelBtn = modal.querySelector('.cookie-cancel');
-  const submitBtn = modal.querySelector('.cookie-submit');
-  cancelBtn.onclick = closeCookieModal;
+  const cancelBtn = modal.querySelector('.import-cancel');
+  const submitBtn = modal.querySelector('.import-submit');
+  cancelBtn.onclick = closeImportModal;
   submitBtn.onclick = () => submitCookies();
-  modal.onclick = (e) => { if (e.target === modal) closeCookieModal(); };
-  document.addEventListener('keydown', cookieModalEscHandler);
+  modal.onclick = (e) => { if (e.target === modal) closeImportModal(); };
+  document.addEventListener('keydown', importModalEscHandler);
 }
-function cookieModalEscHandler(e) { if (e.key === 'Escape') closeCookieModal(); }
-function closeCookieModal() {
-  const modal = document.getElementById('cookieModal');
+function importModalEscHandler(e) { if (e.key === 'Escape') closeImportModal(); }
+function closeImportModal() {
+  const modal = document.getElementById('importModal');
   modal.style.display = 'none';
   modal.onclick = null;
-  cookieModalSiteId = null;
-  document.removeEventListener('keydown', cookieModalEscHandler);
+  importModalSiteId = null;
+  document.removeEventListener('keydown', importModalEscHandler);
 }
 function setCookieMsg(text, kind) {
-  const el = document.getElementById('cookieModalMsg');
+  const el = document.getElementById('importModalMsg');
   el.textContent = text;
-  el.className = 'cookie-modal-msg ' + (kind || '');
+  el.className = 'import-modal-msg ' + (kind || '');
 }
 async function submitCookies() {
-  if (!cookieModalSiteId) return;
-  const fileInput = document.getElementById('cookieFileInput');
-  const pasteInput = document.getElementById('cookiePasteInput');
+  if (!importModalSiteId) return;
+  const fileInput = document.getElementById('importFileInput');
+  const pasteInput = document.getElementById('importPasteInput');
   let raw = pasteInput.value.trim();
   if (fileInput.files && fileInput.files[0]) {
     try { raw = await fileInput.files[0].text(); }
@@ -9270,15 +9272,15 @@ async function submitCookies() {
   try { parsed = JSON.parse(raw); }
   catch (e) { setCookieMsg('Invalid JSON: ' + e.message, 'error'); return; }
   setCookieMsg('Importing...', 'info');
-  const submitBtn = document.querySelector('#cookieModal .cookie-submit');
+  const submitBtn = document.querySelector('#importModal .import-submit');
   if (submitBtn) submitBtn.disabled = true;
   try {
-    const result = await api('POST', '/site/cookies', { site: cookieModalSiteId, cookies: parsed });
+    const result = await api('POST', '/site/cookies', { site: importModalSiteId, cookies: parsed });
     if (result.success) {
       const note = result.loggedIn
         ? 'Imported ' + result.applied + ' cookie(s); session check passed' + (result.user ? ' (logged in as ' + result.user + ')' : '')
         : 'Imported ' + result.applied + ' cookie(s); session check still says not logged in (' + (result.reason || 'cookies may be expired or missing the auth cookie') + ')';
-      closeCookieModal();
+      closeImportModal();
       if (result.loggedIn && result.warning) showToast(note + ', but: ' + result.warning, 'info', 12000);
       else showToast(note, result.loggedIn ? 'success' : 'info', result.reason ? 12000 : 6000);
       await refreshState();

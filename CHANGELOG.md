@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.15
+
+**The cookie import window opens again with an ad blocker on.** With a cookie-notice filter list turned on in uBlock Origin or a similar ad blocker, clicking **↑ Cookie** on a Sessions card did nothing. The AdGuard Cookie Notices list hides any element with the id `cookieModal`, on every site, and that was the id of the panel's import window. The window, its parts and its button now have names that don't mention cookies, so these lists shouldn't take them for a cookie banner. Nothing changes in how the import works.
+
+Reported by @dabziuebu4egh2 in #219.
+
+---
+
 ## What's new in 2.13.14
 
 **Prime Gaming saves what the page showed when Luna doesn't load properly.** Sometimes the Luna page opens without its sign-in button or account name, even after the claimer reloads it. The run then stopped with only `locator.waitFor: Timeout 30000ms exceeded`, which doesn't say whether Amazon blocked the page, showed an error or changed its layout. In the reported case the account was logged out and the page did have a "Sign in" at the top, but not one the claimer recognized. The claimer now saves a screenshot in `data/screenshots/prime-gaming/failed/`, logs the page's address, title, visible buttons and links, and first lines of text (email addresses masked, address without its query part), and ends with a clear message. This doesn't prevent the failure, but it shows the cause.
