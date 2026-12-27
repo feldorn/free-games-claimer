@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.16
+
+**Epic Games claims work with a Spanish browser locale.** Epic shows the store and the checkout in the browser's language even on `/en-US` links, so with `LANG=es_ES.UTF-8` the claimer couldn't find the checkout buttons (Add to library, the EU "Right of Withdrawal" accept button, the EULA) and every claim timed out. The checkout text matchers now also know the Spanish (es-ES) labels: *Añadir a la biblioteca*, *Acepto*/*Aceptar*, *Acuerdo de licencia de usuario final*, *Sí, comprar ahora*, *Es todo tuyo*/*¡Gracias por tu pedido!*, *Seguir explorando*, *Descargar el iniciador*, the "Último paso" launcher popup and the region-lock message. They come from the translation tables Epic embeds in its store and checkout pages, not from guesses. Latin American Spanish (es-MX) may word some of them differently and isn't covered yet.
+
+Follow-up to #141.
+
+---
+
 ## What's new in 2.13.15
 
 **The cookie import window opens again with an ad blocker on.** With a cookie-notice filter list turned on in uBlock Origin or a similar ad blocker, clicking **↑ Cookie** on a Sessions card did nothing. The AdGuard Cookie Notices list hides any element with the id `cookieModal`, on every site, and that was the id of the panel's import window. The window, its parts and its button now have names that don't mention cookies, so these lists shouldn't take them for a cookie banner. Nothing changes in how the import works.

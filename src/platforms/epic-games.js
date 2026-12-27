@@ -25,15 +25,17 @@ const URL_PROMOTIONS = 'https://store-site-backend-static-ipv4.ak.epicgames.com/
 // Extend a regex here (comma-separated in the pattern group) to add a
 // new locale — both the main claim path and the retry pass consume
 // these constants, so one edit covers both. Steggl's #141 added the
-// German variants (2026-08-06). `i` flag makes each case-insensitive.
+// German variants (2026-08-06). Spanish (es-ES) labels taken from the
+// translation tables Epic embeds in the store and checkout pages
+// (2026-12-27). `i` flag makes each case-insensitive.
 const RX_CONTINUE = /^(Continue|Weiter|Continuer|Continuar|Continua)$/i;
-const RX_YES_BUY_NOW = /Yes,\s*buy\s*now|Ja,\s*jetzt\s*kaufen/i;
-const RX_ACCEPT = /^(Accept|I\s*Accept|Akzeptieren|Ich\s*stimme\s*zu)$/i;
-const RX_EULA = /end\s*user\s*license\s*agreement|Endbenutzer-Lizenzvereinbarung|Endbenutzerlizenzvertrag/i;
-const RX_ADD_LIBRARY = /Add\s*to\s*library|Place\s*Order|Zur\s*Bibliothek\s*hinzufügen|Bestellung\s*abschließen|Jetzt\s*kaufen/i;
-const RX_ORDER_SUCCESS = /Thanks for your order|It.?s all yours|Vielen Dank für.*Bestellung|Bestellung erfolgreich|Alles gehört (dir|Ihnen)/i;
-const RX_CONTINUE_BROWSING = /Continue\s*browsing|Weiter\s*surfen|Weiter\s*shoppen/i;
-const RX_DOWNLOAD_LAUNCHER = /Download\s*Launcher|Launcher\s*herunterladen/i;
+const RX_YES_BUY_NOW = /Yes,\s*buy\s*now|Ja,\s*jetzt\s*kaufen|S[ií],\s*comprar\s*ahora/i;
+const RX_ACCEPT = /^(Accept|I\s*Accept|Akzeptieren|Ich\s*stimme\s*zu|Aceptar|Acepto)$/i;
+const RX_EULA = /end\s*user\s*license\s*agreement|Endbenutzer-Lizenzvereinbarung|Endbenutzerlizenzvertrag|Acuerdo\s*de\s*licencia\s*de\s*usuario\s*final/i;
+const RX_ADD_LIBRARY = /Add\s*to\s*library|Place\s*Order|Zur\s*Bibliothek\s*hinzufügen|Bestellung\s*abschließen|Jetzt\s*kaufen|Añadir\s*a\s*la\s*biblioteca/i;
+const RX_ORDER_SUCCESS = /Thanks for your order|It.?s all yours|Vielen Dank für.*Bestellung|Bestellung erfolgreich|Alles gehört (dir|Ihnen)|Gracias por tu pedido|Es todo tuyo/i;
+const RX_CONTINUE_BROWSING = /Continue\s*browsing|Weiter\s*surfen|Weiter\s*shoppen|Seguir\s*explorando/i;
+const RX_DOWNLOAD_LAUNCHER = /Download\s*Launcher|Launcher\s*herunterladen|Descargar\s*el\s*iniciador/i;
 // Locale-portable "already owned" strings. Same table Steggl's OTXO
 // fix uses at the initial CTA check; kept module-scope so both paths
 // can share it.
@@ -147,7 +149,7 @@ function claimSuccessRace(page, timeout) {
   ]);
 }
 
-const RX_LAUNCHER_MODAL_HEADING =/final\s*step|is\s*epic\s*games\s*launcher\s*installed|Letzter\s*Schritt|Ist\s*der\s*Epic\s*Games\s*Launcher/i;
+const RX_LAUNCHER_MODAL_HEADING =/final\s*step|is\s*epic\s*games\s*launcher\s*installed|Letzter\s*Schritt|Ist\s*der\s*Epic\s*Games\s*Launcher|[UÚ]ltimo\s*paso|Tienes\s*instalado\s*el\s*iniciador/i;
 async function dismissLauncherModal(page) {
   if (page.isClosed()) return;
   try {
@@ -160,10 +162,10 @@ async function dismissLauncherModal(page) {
     // click semantically (dismisses without offering the launcher install
     // flow), falls back to the close X, then to Escape.
     const candidates = [
-      page.getByRole('button', { name: /^yes,?\s*it/i }),
+      page.getByRole('button', { name: /^yes,?\s*it|^s[ií],?\s*est[aá]\s*instalado/i }),
       page.getByRole('button', { name: /it.?s\s*installed/i }),
-      page.getByRole('button', { name: /^close$|schließen/i }),
-      page.locator('button[aria-label*="Close" i], button[aria-label*="Schließen" i]').first(),
+      page.getByRole('button', { name: /^close$|schließen|^cerrar$/i }),
+      page.locator('button[aria-label*="Close" i], button[aria-label*="Schließen" i], button[aria-label*="Cerrar" i]').first(),
     ];
     for (const c of candidates) {
       const n = await c.count().catch(() => 0);
@@ -991,7 +993,7 @@ try {
         await withCaptchaGrace(page, () => captchaAt, t => page.waitForSelector(CHECKOUT_IFRAME, { timeout: t }));
         iframe = page.frameLocator(CHECKOUT_IFRAME).first();
         // skip game if unavailable in region, https://github.com/vogler/free-games-claimer/issues/46 TODO check games for account's region
-        if (await iframe.locator(':has-text("unavailable in your region")').count() > 0) {
+        if (await iframe.locator(':has-text("unavailable in your region"), :has-text("no está disponible en tu región")').count() > 0) {
           log.skip(title, 'unavailable in your region');
           db.data[user][game_id].status = notify_game.status = 'unavailable-in-region';
           notify_game.details = `<a href="${url}">View game</a>`;
