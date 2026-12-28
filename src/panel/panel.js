@@ -1869,6 +1869,18 @@ async function checkAllSites() {
   return results;
 }
 
+// A manual run can sign in by itself (saved credentials, or the user logging in
+// via noVNC during the login wait), but only checkSiteStatus() and Verify
+// update the Sessions card. Without this the card keeps saying "Not logged in"
+// until the next scheduled run. Only services that finished fine while their
+// card says otherwise are checked, so a normal run opens no extra browser.
+async function recheckAfterManualRun(okIds) {
+  for (const id of okIds) {
+    if (!SITES[id] || siteStatus[id].status === 'logged_in') continue;
+    await checkSiteStatus(id);
+  }
+}
+
 function runAllScripts({ source = 'panel', sites = null, extraEnv = null } = {}) {
   const busy = browserBusy();
   if (busy) return { success: false, error: `Cannot start run — ${busy}.` };
@@ -1936,6 +1948,8 @@ function runAllScripts({ source = 'panel', sites = null, extraEnv = null } = {})
   // today's MS schedule fired now that the chain exit code also reflects
   // failures in earlier scripts.
   let msReportedOk = false;
+  // Services whose [run] marker reported success in this run.
+  const reportedOk = new Set();
 
   // detached:true makes bash the leader of a new process group so the
   // Stop endpoint can SIGTERM the whole group (bash + node children +
@@ -1993,6 +2007,7 @@ function runAllScripts({ source = 'panel', sites = null, extraEnv = null } = {})
       // markers (microsoft + microsoft-mobile) at the end of the run.
       for (const m of text.matchAll(/\[run\] service=(\S+) ok((?:\s+\w+=\d+)*)/g)) {
         recordLastRunSuccess(m[1]);
+        reportedOk.add(m[1]);
         if (m[1] === 'microsoft' || m[1] === 'microsoft-mobile') msReportedOk = true;
         runAgg.services++;
         for (const f of m[2].matchAll(/(\w+)=(\d+)/g)) {
@@ -2145,6 +2160,9 @@ function runAllScripts({ source = 'panel', sites = null, extraEnv = null } = {})
       captchaPending = null; // safety-net in case END marker was missed
       console.log(`[${datetime()}] All scripts finished (exit code ${code}).`);
       resolve(code);
+      // Scheduled runs re-check every session in postRun. A stopped run has
+      // code null.
+      if (source === 'panel' && code !== null) void recheckAfterManualRun(reportedOk);
     });
 
     child.on('error', err => {
