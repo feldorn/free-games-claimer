@@ -437,6 +437,18 @@ if (isDirectRun) {
         );
       }
 
+      // Joybuy tags these buttons with a tracking id in data-exp that is the same
+      // on every country site ("….continue" on the first step, "….login" on the
+      // password step), so that comes first and the label is only a fallback.
+      const clickLoginBtn = (spm, label) => page.evaluate(([id, rx]) => {
+        const btns = Array.from(document.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+        const b = btns.find(x => new RegExp(`"spm":"[^"]*\\.${id}"`).test(x.getAttribute('data-exp') || ''))
+          || btns.find(x => new RegExp(rx, 'i').test((x.innerText || '').trim()));
+        if (!b) return false;
+        b.click();
+        return true;
+      }, [spm, label]).catch(() => false);
+
       // Joybuy's redesigned login (stream-page-id=NewLogin) has no email input —
       // just a single text field labelled "E-mail/Téléphone". Fill it, then click
       // "Continuer" to advance to the password step. The locator click does not
@@ -446,15 +458,9 @@ if (isDirectRun) {
         await emailInput.fill(email);
         await emailInput.blur();
         // Click "Continuer" via a native click so the SPA actually advances.
-        const advanced = await page.evaluate(() => {
-          const btns = Array.from(document.querySelectorAll('button'));
-          // Whole-label match on a visible button, so "Continuer avec Google" and
-          // other social-login buttons can never be picked by mistake.
-          const b = btns.find(x => x.offsetParent !== null && (/^(continuer|suivant|next|continue)$/i).test((x.innerText || '').trim()));
-          if (!b) return false;
-          b.click();
-          return true;
-        }).catch(() => false);
+        // Whole-label match, so "Continuer avec Google" and other social-login
+        // buttons can never be picked by mistake.
+        const advanced = await clickLoginBtn('continue', '^(continuer|suivant|next|continue)$');
         if (!advanced) {
           const nextBtn = page.locator('button:has-text("Continuer"), button:has-text("Suivant"), button:has-text("Next"), button:has-text("Continue")').first();
           if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click({ force: true });
@@ -468,13 +474,7 @@ if (isDirectRun) {
         if (await pwdInput.isVisible({ timeout: 5000 }).catch(() => false)) {
           await pwdInput.fill(password);
           // Native click so the SPA submits.
-          const submitted = await page.evaluate(() => {
-            const btns = Array.from(document.querySelectorAll('button'));
-            const b = btns.find(x => x.offsetParent !== null && (/^(se connecter|sign in|log in)$/i).test((x.innerText || '').trim()));
-            if (!b) return false;
-            b.click();
-            return true;
-          }).catch(() => false);
+          const submitted = await clickLoginBtn('login', '^(se connecter|sign in|log in)$');
           if (!submitted) {
             const submitBtn = page.locator('button:has-text("Se connecter"), button:has-text("Sign in"), button:has-text("Log in"), button[type="submit"]').first();
             if (await submitBtn.isVisible({ timeout: 2000 }).catch(() => false)) await submitBtn.click({ force: true });
@@ -487,6 +487,17 @@ if (isDirectRun) {
         if (hasFrame) return true;
         return page.locator('text=/slide.*verify|drag.*slider|glisser.*vérifier/i').first().isVisible().catch(() => false);
       };
+
+      // The login page's returnUrl also contains "joypoints", so look at the path.
+      const onPointsPage = () => {
+        try {
+          return new URL(page.url()).pathname.includes('joypoints');
+        } catch {
+          return false;
+        }
+      };
+      // Signing in takes a few seconds: wait until it lands or a captcha shows.
+      for (let i = 0; i < 30 && !onPointsPage() && !await captchaCheck(); i++) await page.waitForTimeout(500);
 
       if (await captchaCheck()) {
         const solved = await awaitUserCaptchaSolve(page, {
@@ -501,15 +512,18 @@ if (isDirectRun) {
         }
       }
 
-      if (!page.url().includes('joypoints')) {
+      if (!onPointsPage()) {
         await gotoWithRetry(page, url, JOYBUY_NAV);
       }
+      // The check-in card renders after navigation; coins() reads it right away.
+      await page.locator(CHECKIN_BTN_SEL + ', [class*="checkedContent"], [class*="pointsValue"]').first()
+        .waitFor({ state: 'visible', timeout: QUICK_WAIT_MS }).catch(() => {});
 
       context.setDefaultTimeout(cfg.debug ? 0 : cfg.timeout);
       // Only report success once we actually landed on the JoyPoints page; the
       // old code logged this unconditionally, hiding a failed login behind a
       // false "Logged in!" (the unknown-state dump then followed anyway).
-      if (page.url().includes('joypoints')) {
+      if (onPointsPage()) {
         log.ok('Logged in to Joybuy!');
       } else {
         log.warn('Joybuy login may not have completed — not on the JoyPoints page yet.');
