@@ -305,7 +305,7 @@ export const SITES = [
   {
     id: 'fab',
     name: 'FAB',
-    version: '0.3',
+    version: '0.4',
     subtitle: 'Claims the monthly "Limited-Time Free" assets on fab.com (Epic\'s 3D content marketplace) using your existing Epic Games session. Opt-in. Scaffolded — fab.com\'s DOM/selectors may need iteration as Epic updates the store.',
     script: platformScript('fab'),
     // Runs right after Epic so the shared browser profile already holds a
@@ -334,34 +334,46 @@ export const SITES = [
     configFields: [],
     async checkLogin(page) {
       try {
-        await page.goto('https://www.fab.com/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-        await page.waitForTimeout(3000);
-        // FAB (page + /i/ API) sits behind Cloudflare, so a non-OK response
-        // from the session endpoint can be a bot-challenge rather than a
-        // real auth signal. Treat the API as a POSITIVE-ONLY source (confirm
-        // a name, never deny login) and let the DOM make the logged-out
-        // decision. page.request inherits the context's Cloudflare clearance
-        // + cookies the live browser already earned via the goto above.
-        let user = null;
-        try {
-          const res = await page.request.get('https://www.fab.com/i/users/me', { timeout: 10000 });
-          if (res.ok()) {
-            const data = await res.json().catch(() => null);
-            const name = data && (data.username || data.sellerName || data.name || data.email);
-            if (name) user = String(name).trim();
-          }
-        } catch { /* fall through to DOM check */ }
-        // DOM decision: a *visible* Sign In control means not authenticated.
-        // FAB's sign-in is an icon-only avatar button (aria-label="Sign in",
-        // no text), so match the aria-label, not just visible text. Count
-        // visible matches only — FAB keeps hidden auth nodes in the DOM that
-        // would trip a plain .count() into a false "logged out".
-        const sel = '[aria-label="Sign in" i], a[href*="/login" i], a:has-text("Sign In"), button:has-text("Sign In")';
-        const n = await page.locator(sel).count();
-        let visible = 0;
-        for (let i = 0; i < n; i++) if (await page.locator(sel).nth(i).isVisible().catch(() => false)) visible++;
-        if (visible > 0) return { loggedIn: false };
-        return { loggedIn: true, user: user || 'Epic account' };
+        const signInSel = '[aria-label="Sign in" i], a[href*="/login" i], a:has-text("Sign In"), button:has-text("Sign In")';
+        const check = async () => {
+          await page.goto('https://www.fab.com/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+          await page.waitForTimeout(3000);
+          // FAB (page + /i/ API) sits behind Cloudflare, so a non-OK response
+          // from the session endpoint can be a bot-challenge rather than a
+          // real auth signal. Treat the API as a POSITIVE-ONLY source (confirm
+          // a name, never deny login) and let the DOM make the logged-out
+          // decision. page.request inherits the context's Cloudflare clearance
+          // + cookies the live browser already earned via the goto above.
+          let user = null;
+          try {
+            const res = await page.request.get('https://www.fab.com/i/users/me', { timeout: 10000 });
+            if (res.ok()) {
+              const data = await res.json().catch(() => null);
+              const name = data && (data.username || data.sellerName || data.name || data.email);
+              if (name) user = String(name).trim();
+            }
+          } catch { /* fall through to DOM check */ }
+          // DOM decision: a *visible* Sign In control means not authenticated.
+          // FAB's sign-in is an icon-only avatar button (aria-label="Sign in",
+          // no text), so match the aria-label, not just visible text. Count
+          // visible matches only — FAB keeps hidden auth nodes in the DOM that
+          // would trip a plain .count() into a false "logged out".
+          const n = await page.locator(signInSel).count();
+          let visible = 0;
+          for (let i = 0; i < n; i++) if (await page.locator(signInSel).nth(i).isVisible().catch(() => false)) visible++;
+          if (visible > 0) return { loggedIn: false };
+          return { loggedIn: true, user: user || 'Epic account' };
+        };
+        const r = await check();
+        if (r.loggedIn) return r;
+        // Same account-switcher recovery as the runner (#223): FAB drops its own
+        // session while Epic's is fine, and signing in is then one click on the
+        // remembered account.
+        await page.locator(signInSel).first().click({ delay: 11, timeout: 10000 }).catch(() => {});
+        await page.waitForURL(/epicgames\.com\/id\//i, { timeout: 15000 }).catch(() => {});
+        if (!await resumeEpicAccountSwitcher(page, cfg.eg_email)) return r;
+        await page.waitForURL(/^https:\/\/([^/]+\.)?fab\.com\//i, { timeout: 30000 }).catch(() => {});
+        return await check();
       } catch (e) {
         // Surface the error so postRunSessionCheck can distinguish "page
         // rendered, said not logged in" from "couldn't check at all".
@@ -623,7 +635,7 @@ export const SITES = [
   {
     id: 'joybuy',
     name: 'Joybuy',
-    version: '1.1',
+    version: '1.2',
     subtitle: 'Daily check-in for JoyPoints (loyalty points) on the mobile web portal.',
     script: platformScript('joybuy'),
     claimOrder: 5.5,

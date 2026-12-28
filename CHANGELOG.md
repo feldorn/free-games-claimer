@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.18
+
+**FAB signs itself back in when your Epic login is still good.** FAB drops its own session after a while. Signing in again then shows Epic's "Confirm Your Account" page, where one click on your account is enough, but the claimer only looked for the email form and stayed signed out until you logged in by hand. It now clicks the remembered account, in scheduled runs too. By Spectyy in #223. **Check** on the FAB card in the Sessions tab does the same.
+
+**The automatic Joybuy login works on more country sites.** With `JOYBUY_PAGE_URL` set to a site such as `m.joybuy.nl`, the login buttons weren't found because the claimer only knew their French and English text. It now finds them by an id that stays the same across languages. It also waits for the login to finish before it checks in. Before, it could report "Logged in to Joybuy!" too early and then stop with "check-in state could not be determined". By Spectyy in #224.
+
+---
+
 ## What's new in 2.13.17
 
 **The Sessions card updates after a manual run signs you in.** If a service was signed out and a run started from the panel signed in, either with your saved login or because you logged in through noVNC, the card kept saying "Not logged in" until the next scheduled run or manual check. The panel now checks that service once when the run ends. Cards that are already right aren't checked again. By Spectyy in #221.
