@@ -485,7 +485,7 @@ export const SITES = [
   {
     id: 'steam',
     name: 'Steam',
-    version: '2.2',
+    version: '2.3',
     subtitle: null,
     script: platformScript('steam'),
     claimOrder: 4,

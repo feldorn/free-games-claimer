@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.17
+
+**The Sessions card updates after a manual run signs you in.** If a service was signed out and a run started from the panel signed in, either with your saved login or because you logged in through noVNC, the card kept saying "Not logged in" until the next scheduled run or manual check. The panel now checks that service once when the run ends. Cards that are already right aren't checked again. By Spectyy in #221.
+
+**Steam runs no longer reopen key giveaways you've already been told about.** Some giveaways listed on GamerPower hand out Steam keys on another site, such as Alienware Arena, so there is no Steam page to claim from. The claimer still opened each one on every run and waited 30 seconds for a Steam link that never came. Once it has sent you the notification, it now skips them. Other giveaways are still checked on every run. By Spectyy in #222.
+
+---
+
 ## What's new in 2.13.16
 
 **Epic Games claims work in more languages, and adding one is now easy.** Epic shows the store and the checkout in the browser's language even on `/en-US` links, so with `LANG=es_ES.UTF-8`, for example, the claimer couldn't find the checkout buttons and every claim timed out. 50P15 added Spanish (#220), using the wording from the translation tables Epic puts in its own pages. We did the same for every other language those pages offer.
