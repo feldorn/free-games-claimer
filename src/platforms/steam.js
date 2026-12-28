@@ -479,6 +479,16 @@ try {
           if (cfg.debug) console.debug(`GamerPower → ${entry.title}: title matches queued Steam-search entry, skipping resolve`);
           continue;
         }
+        // A "Key Giveaway" hands out keys on a third-party site (Alienware
+        // Arena etc.), so there is no store page to claim from. Once it has
+        // been notified, don't open that site again: every run waited the full
+        // 30s there for a Steam link that never comes. Other titles are still
+        // resolved, since an earlier miss may have been a Cloudflare timeout.
+        const priorNotify = db.data[user][`manual::${titleKey || matchKey(entry.title)}`];
+        if ((/\bKey Giveaway\b/i).test(entry.title) && priorNotify?.status === 'notified:manual-action') {
+          if (cfg.debug) console.debug(`GamerPower → ${entry.title}: key giveaway already notified — skipping resolve`);
+          continue;
+        }
         const resolved = await resolveGamerPowerHref(context, entry.open_giveaway_url, 'steam');
         const appMatch = resolved && /store\.steampowered\.com\/app\/(\d+)/.exec(resolved);
         if (appMatch) {
