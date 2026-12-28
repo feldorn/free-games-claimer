@@ -6,6 +6,7 @@ import { launchContext, gotoWithRetry } from '#src/browser.js';
 import { checkQualityGate, newQualityTally, recordQualityResult, formatQualityTally } from '#src/quality-lookup.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
+import { resumeEpicAccountSwitcher } from '#src/epic-session.js';
 import { textOnListing, listingOwned, CLAIMED_TEXT_SEL, FREE_TEXT_SEL } from '#src/fab-dom.js';
 
 // FAB (fab.com) is Epic's unified 3D-content marketplace. Each month it
@@ -100,6 +101,14 @@ const notifyBrowserLogin = async () => {
   }
 };
 
+const openSignIn = async () => {
+  await gotoWithRetry(page, URL_HOME, FAB_NAV);
+  dismissCookieBanner();
+  // FAB's sign-in is an icon-only avatar button (aria-label="Sign in").
+  const signIn = page.locator('[aria-label="Sign in" i], a[href*="/login" i], a:has-text("Sign In"), button:has-text("Sign In")').first();
+  await signIn.click({ delay: 11 }).catch(() => {});
+};
+
 // Drive Epic's OAuth login form. FAB → "Sign In" redirects (full page) to
 // epicgames.com/id/login, so the selectors here mirror epic-games.js.
 const loginEpic = async () => {
@@ -150,18 +159,32 @@ try {
   if (cfg.time) console.time('login');
 
   user = await readUser();
+  let triedSwitcher = false;
   while (!user) {
+    // With a live Epic session, FAB's sign-in lands on Epic's account switcher
+    // ("Confirm Your Account") instead of the email form, and clicking the
+    // account signs in without a password. Tried once, also in scheduled runs,
+    // like epic-games.js does (#163).
+    if (!triedSwitcher) {
+      triedSwitcher = true;
+      await openSignIn();
+      await page.waitForURL(/epicgames\.com\/id\//i, { timeout: 15000 }).catch(() => {});
+      if (await resumeEpicAccountSwitcher(page, cfg.eg_email)) {
+        log.info('Epic showed the account switcher — clicked the remembered account');
+      }
+      await page.waitForURL(/^https:\/\/([^/]+\.)?fab\.com\//i, { timeout: 30000 }).catch(() => {});
+      await gotoWithRetry(page, URL_FREE, FAB_NAV);
+      await page.waitForTimeout(3000);
+      user = await readUser();
+      continue;
+    }
     log.warn('Not signed in');
     if (cfg.nowait) process.exit(1);
     if (cfg.novnc_port) log.info(`Open http://localhost:${cfg.novnc_port} to login inside the docker container`);
     if (!cfg.debug) context.setDefaultTimeout(cfg.login_timeout);
     log.status('Login timeout', `${cfg.login_timeout / 1000}s`);
 
-    await gotoWithRetry(page, URL_HOME, FAB_NAV);
-    dismissCookieBanner();
-    // FAB's sign-in is an icon-only avatar button (aria-label="Sign in").
-    const signIn = page.locator('[aria-label="Sign in" i], a[href*="/login" i], a:has-text("Sign In"), button:has-text("Sign In")').first();
-    await signIn.click({ delay: 11 }).catch(() => {});
+    await openSignIn();
     await loginEpic();
 
     // Wait to land back on fab.com after the OAuth round-trip.
