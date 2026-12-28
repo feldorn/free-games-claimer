@@ -22,6 +22,11 @@ t('English and other locales', () => {
   assert.equal(isRegionLockPage(page('Этот контент недоступен для вашей платформы или в вашем регионе.')), true);
 });
 
+t('Epic\'s exact es-ES and Italian sentences', () => {
+  assert.equal(isRegionLockPage(page('Este contenido no se encuentra actualmente disponible en tu plataforma o región.')), true);
+  assert.equal(isRegionLockPage(page('Questo contenuto non è attualmente disponibile sulla tua piattaforma o nella tua regione.')), true);
+});
+
 t('not a region lock', () => {
   // Page still loading / blank
   assert.equal(isRegionLockPage(page('')), false);
@@ -55,6 +60,8 @@ const at = async (title, html, want, timeout = 3000) => {
 };
 await at('region-lock page', '<div><h2>Dieser Inhalt ist für deine Plattform oder in deiner Region derzeit nicht verfügbar.</h2><button>Zurück zum Store</button></div>', 'region');
 await at('product page', '<h1>Game</h1><section class="x_sidebar_y"><button data-testid="purchase-cta-button">Get</button></section>', 'cta');
+for (const get of ['Zdobądź', '入手', '받기', 'Al']) await at(`product page, "${get}"`, `<section class="x_sidebar_y"><button data-testid="purchase-cta-button">${get}</button></section>`, 'cta', 1500);
+await at('German loading label', '<section class="x_sidebar_y"><button data-testid="purchase-cta-button">Wird geladen…</button></section>', 'timeout', 1000);
 await at('product page in library', '<section class="x_sidebar_y"><button data-testid="purchase-cta-button" disabled>In Library</button></section>', 'cta');
 await at('hydrates after 1.5s', '<div id=r></div><script>setTimeout(()=>{r.innerHTML=\'<button data-testid="purchase-cta-button">Get</button>\'},1500)</script>', 'cta');
 await at('loading sidebar mentioning region stays a timeout', '<section class="x_sidebar_y"><button data-testid="purchase-cta-button">Loading</button><p>Not available in your region</p></section>', 'timeout', 1500);

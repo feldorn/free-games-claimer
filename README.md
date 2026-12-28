@@ -173,6 +173,7 @@ Multiple accounts inside a single container is not planned (see #4 and #186).
 - **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** — Environment variables, per-store credentials, notifications, and the two-track scheduler.
 - **[docs/PANEL.md](docs/PANEL.md)** — Walkthrough of every panel tab and the in-app Settings reference.
 - **[docs/THEMES.md](docs/THEMES.md)** — Panel themes: picking, the theme editor, writing CSS themes, token reference.
+- **[docs/TRANSLATIONS.md](docs/TRANSLATIONS.md)** — Languages the Epic checkout is recognised in, and how to add one.
 - **[docs/AUTH.md](docs/AUTH.md)** — Automatic login with 2FA, cookie upload, and the captcha-pause helper.
 - **[docs/NETWORKING.md](docs/NETWORKING.md)** — Reverse-proxy setups (subdomain, split-subdomain, subfolder) with SWAG / NPM examples.
 - **[docs/REFERENCE.md](docs/REFERENCE.md)** — Bot detection posture, data storage layout, HTTP API, and troubleshooting.

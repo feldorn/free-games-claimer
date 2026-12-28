@@ -1,0 +1,22 @@
+// English. How this works: docs/TRANSLATIONS.md
+export default {
+  loading: ['Loading'],
+  continue: ['Continue'],
+  inLibrary: ['In Library'],
+  requiresBaseGame: ['Requires Base Game'],
+  overview: ['Overview'],
+  regionLocked: ['This content is currently unavailable in your platform or region'],
+  yesBuyNow: ['Yes, buy now'],
+  eula: ['End User License Agreement'],
+  accept: ['Accept', 'I Accept'],
+  addToLibrary: ['Add to Library', 'Place Order'],
+  orderSuccess: ['Thanks for your order', 'It\'s all yours'],
+  continueBrowsing: ['Continue Browsing'],
+  downloadLauncher: ['Download Launcher'],
+  launcherHeading: ['Final Step', 'Is Epic Games Launcher installed'],
+  launcherInstalled: ['Yes, it\'s installed'],
+  close: ['Close'],
+  checkoutRegionLocked: ['unavailable in your region'],
+  captchaWall: ['One more step', 'complete a security check'],
+  captchaFailed: ['Failed to challenge captcha, please try again later.'],
+};

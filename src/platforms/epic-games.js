@@ -10,6 +10,7 @@ import { siteVersion } from '#src/sites.js';
 import { getMobileGames } from '#src/epic-games-mobile.js';
 import { checkEpicAccountSession, resumeEpicAccountSwitcher } from '#src/epic-session.js';
 import { waitCtaOrRegionLock } from '#src/epic-region.js';
+import { RX, OWNED_TEXTS, isOwnedText, isBaseGameRequiredText } from '#src/locales/epic.js';
 import { isEpicProductUrl } from '#src/epic-url.js';
 import { fetchGamerPowerGiveaways, filterFor as filterGpFor, resolveGamerPowerHref, unhandledPlatforms as gpUnhandled } from '#src/gamerpower.js';
 import { fetchFGFPosts, filterFor as filterFgfFor, unhandledPlatforms as fgfUnhandled, cleanTitle as fgfClean } from '#src/freegamefindings.js';
@@ -20,36 +21,9 @@ const URL_CLAIM = cfg.eg_page_url || 'https://store.epicgames.com/en-US/free-gam
 const URL_LOGIN = 'https://www.epicgames.com/id/login?lang=en-US&noHostRedirect=true&redirectUrl=' + URL_CLAIM;
 const URL_PROMOTIONS = 'https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=en-US';
 
-// Locale-portable text matchers for Epic's checkout flow. English is
-// the baseline; other locales added as they surface in user reports.
-// Extend a regex here (comma-separated in the pattern group) to add a
-// new locale — both the main claim path and the retry pass consume
-// these constants, so one edit covers both. Steggl's #141 added the
-// German variants (2026-08-06). Spanish (es-ES) labels taken from the
-// translation tables Epic embeds in the store and checkout pages
-// (2026-12-27). `i` flag makes each case-insensitive.
-const RX_CONTINUE = /^(Continue|Weiter|Continuer|Continuar|Continua)$/i;
-const RX_YES_BUY_NOW = /Yes,\s*buy\s*now|Ja,\s*jetzt\s*kaufen|S[ií],\s*comprar\s*ahora/i;
-const RX_ACCEPT = /^(Accept|I\s*Accept|Akzeptieren|Ich\s*stimme\s*zu|Aceptar|Acepto)$/i;
-const RX_EULA = /end\s*user\s*license\s*agreement|Endbenutzer-Lizenzvereinbarung|Endbenutzerlizenzvertrag|Acuerdo\s*de\s*licencia\s*de\s*usuario\s*final/i;
-const RX_ADD_LIBRARY = /Add\s*to\s*library|Place\s*Order|Zur\s*Bibliothek\s*hinzufügen|Bestellung\s*abschließen|Jetzt\s*kaufen|Añadir\s*a\s*la\s*biblioteca/i;
-const RX_ORDER_SUCCESS = /Thanks for your order|It.?s all yours|Vielen Dank für.*Bestellung|Bestellung erfolgreich|Alles gehört (dir|Ihnen)|Gracias por tu pedido|Es todo tuyo/i;
-const RX_CONTINUE_BROWSING = /Continue\s*browsing|Weiter\s*surfen|Weiter\s*shoppen|Seguir\s*explorando/i;
-const RX_DOWNLOAD_LAUNCHER = /Download\s*Launcher|Launcher\s*herunterladen|Descargar\s*el\s*iniciador/i;
-// Locale-portable "already owned" strings. Same table Steggl's OTXO
-// fix uses at the initial CTA check; kept module-scope so both paths
-// can share it.
-const OWNED_TEXTS_GLOBAL = [
-  'in library', 'in der bibliothek', 'en biblioteca', 'en la biblioteca',
-  'dans la bibliothèque', 'in libreria', 'in biblioteca', 'na biblioteca',
-  'w bibliotece', 'kütüphanede', 'ライブラリ内', '라이브러리에 있음',
-  '在库中', '在資料庫中',
-];
-// Shared predicate. Hoisted v2.11.7 so the initial check, the recheck,
-// the success race, and the recovery probe all agree on what "owned" is.
-// The `loading` filter was previously present in the recovery-probe copy
-// only — code-review flagged the drift. Now all callers get it uniformly.
-const isOwnedText = (t) => t && t !== 'loading' && OWNED_TEXTS_GLOBAL.some(w => t === w || t.startsWith(w));
+// Everything matched by its text on Epic's pages comes from src/locales/epic/
+// (one file per language, docs/TRANSLATIONS.md). RX.<phrase> covers all
+// languages at once; the main claim path and the retry pass share it.
 
 // 2026-10-15: Epic's eds_370 store redesign dropped
 // data-testid="purchase-cta-button". The CTA is now the first un-labelled
@@ -87,7 +61,6 @@ const CHECKOUT_IFRAME = '#webPurchaseContainer iframe, iframe[src*="/checkout?pu
 // instead: a visible, on-screen hCaptcha challenge frame or the wrapper's
 // "One more step" heading counts. Invisible pre-loaded hCaptcha frames are
 // parked off-screen/hidden, so the bounding-box check filters them out.
-const RX_CAPTCHA_WALL = /One more step|complete a security check/i;
 async function isCaptchaShowing(page, iframe) {
   if (page.isClosed()) return false;
   try {
@@ -98,7 +71,7 @@ async function isCaptchaShowing(page, iframe) {
         const box = el && await el.isVisible().catch(() => false) ? await el.boundingBox().catch(() => null) : null;
         if (box && box.width > 50 && box.height > 50 && box.x > -1000 && box.y > -1000) return true;
       }
-      if (await f.getByText(RX_CAPTCHA_WALL).first().isVisible().catch(() => false)) return true;
+      if (await f.getByText(RX.captchaWall).first().isVisible().catch(() => false)) return true;
     }
   } catch { /* probe is best-effort */ }
   return false;
@@ -134,38 +107,37 @@ async function withCaptchaGrace(page, captchaAt, step) {
 // claim's call site for why each exists). Shared by the main and retry path.
 function claimSuccessRace(page, timeout) {
   return Promise.race([
-    page.getByText(RX_ORDER_SUCCESS).first().waitFor({ state: 'attached', timeout }),
-    page.locator('button').filter({ hasText: new RegExp(RX_CONTINUE_BROWSING.source + '|' + RX_DOWNLOAD_LAUNCHER.source, 'i') }).first().waitFor({ state: 'visible', timeout }),
+    page.getByText(RX.orderSuccess).first().waitFor({ state: 'attached', timeout }),
+    page.locator('button').filter({ hasText: new RegExp(RX.continueBrowsing.source + '|' + RX.downloadLauncher.source, 'i') }).first().waitFor({ state: 'visible', timeout }),
     // Same owned-text semantics as the shared isOwnedText predicate,
     // inlined here because waitForFunction runs in the browser context
-    // where the helper isn't reachable. Kept in sync via OWNED_TEXTS_GLOBAL.
+    // where the helper isn't reachable. Kept in sync via OWNED_TEXTS.
     page.waitForFunction(({ sel, ownedList }) => {
       const btn = document.querySelector(sel);
       if (!btn) return false;
       const txt = (btn.innerText || '').trim().toLowerCase();
       if (!txt || txt === 'loading') return false;
       return ownedList.some(t => txt === t || txt.startsWith(t));
-    }, { sel: CTA_SELECTOR, ownedList: OWNED_TEXTS_GLOBAL }, { timeout }),
+    }, { sel: CTA_SELECTOR, ownedList: OWNED_TEXTS }, { timeout }),
   ]);
 }
 
-const RX_LAUNCHER_MODAL_HEADING =/final\s*step|is\s*epic\s*games\s*launcher\s*installed|Letzter\s*Schritt|Ist\s*der\s*Epic\s*Games\s*Launcher|[UÚ]ltimo\s*paso|Tienes\s*instalado\s*el\s*iniciador/i;
 async function dismissLauncherModal(page) {
   if (page.isClosed()) return;
   try {
     // Heading probe first — cheap check, avoids spurious close-button
     // clicks on any modal that happens to have an X in the top-right.
-    const heading = page.getByText(RX_LAUNCHER_MODAL_HEADING).first();
+    const heading = page.getByText(RX.launcherHeading).first();
     if (!(await heading.count().catch(() => 0))) return;
     if (!(await heading.isVisible().catch(() => false))) return;
     // Try in order of specificity — "Yes, it's installed" is the correct
     // click semantically (dismisses without offering the launcher install
     // flow), falls back to the close X, then to Escape.
     const candidates = [
-      page.getByRole('button', { name: /^yes,?\s*it|^s[ií],?\s*est[aá]\s*instalado/i }),
+      page.getByRole('button', { name: RX.launcherInstalled }),
       page.getByRole('button', { name: /it.?s\s*installed/i }),
-      page.getByRole('button', { name: /^close$|schließen|^cerrar$/i }),
-      page.locator('button[aria-label*="Close" i], button[aria-label*="Schließen" i], button[aria-label*="Cerrar" i]').first(),
+      page.getByRole('button', { name: RX.close }), // also matches the X's aria-label
+      page.locator('button[aria-label*="Close" i]').first(),
     ];
     for (const c of candidates) {
       const n = await c.count().catch(() => 0);
@@ -365,7 +337,7 @@ try {
   if (cfg.time) console.time('login');
 
   // page.click('button:has-text("Accept All Cookies")').catch(_ => { }); // Not needed anymore since we set the cookie above. Clicking this did not always work since the message was animated in too slowly.
-  page.locator('button:has-text("Continue")').click().catch(_ => { }); // already logged in, but need to accept updated "Epic Games Privacy Policy"
+  page.locator('button').filter({ hasText: RX.continue }).click().catch(_ => { }); // already logged in, but need to accept updated "Epic Games Privacy Policy"
 
   // The store header alone isn't proof: its refresh token outlives the
   // account session that Get/checkout needs, so a profile can look signed
@@ -724,7 +696,7 @@ try {
       }
       throw e;
     }
-    // when loading, the button text is empty -> need to wait for some text {'get', 'in library', 'requires base game'} -> just wait for e or i to not be too specific; :text-matches("\w+") somehow didn't work - https://github.com/vogler/free-games-claimer/issues/375
+    // when loading, the button text is empty -> need to wait for some text {'get', 'in library', 'requires base game'} -> waitCtaOrRegionLock waits for any word that isn't "loading"; :text-matches("\w+") somehow didn't work - https://github.com/vogler/free-games-claimer/issues/375
     // was using locator('...').first().waitFor(), but that at some point led to exception locator.waitFor: Error: Can't query n-th element
     //
     // Wrapped in try/catch so a single stuck page (Epic occasionally
@@ -795,7 +767,7 @@ try {
     const isOwnedByButton = btnTextIndicatesOwned || btnDisabled;
 
     // click Continue if 'This game contains mature content recommended only for ages 18+'
-    const continueBtn = page.locator('button:has-text("Continue")').first();
+    const continueBtn = page.locator('button').filter({ hasText: RX.continue }).first();
     if (await continueBtn.count() > 0) {
       if (cfg.debug) console.log('  This game contains mature content recommended only for ages 18+');
       if (await page.locator('[data-testid="AgeSelect"]').count()) {
@@ -850,10 +822,10 @@ try {
 
     if (isOwnedByButton) {
       // Log the exact text on disabled-only paths so we can extend
-      // OWNED_TEXTS if a locale slips through. Suppressed on English
+      // the language files if a locale slips through. Suppressed on English
       // matches to avoid log noise on the common path.
       if (!btnTextIndicatesOwned && btnDisabled) {
-        log.info(`Detected already-owned via disabled button (text was "${btnText}") — extend OWNED_TEXTS in epic-games.js to match this locale`);
+        log.info(`Detected already-owned via disabled button (text was "${btnText}") — add it to inLibrary in src/locales/epic/ (docs/TRANSLATIONS.md)`);
       }
       if (!ownedLogged.has(title) && !loggedTitles.has(title)) {
         log.owned(title);
@@ -864,13 +836,13 @@ try {
       notify_game.status = 'existed';
       db.data[user][game_id].status ||= 'existed'; // does not overwrite claimed or failed
       if (db.data[user][game_id].status.startsWith('failed')) db.data[user][game_id].status = 'manual'; // was failed but now it's claimed
-    } else if (btnText == 'requires base game') {
+    } else if (isBaseGameRequiredText(btnText)) {
       log.skip(title, 'requires base game');
       notify_game.status = 'requires base game';
       notify_game.details = `<a href="${url}">View game</a>`;
       db.data[user][game_id].status ||= 'failed:requires-base-game';
       // TODO claim base game if it is free
-      const baseUrl = 'https://store.epicgames.com' + await page.locator('a:has-text("Overview")').getAttribute('href');
+      const baseUrl = 'https://store.epicgames.com' + await page.locator('a').filter({ hasText: RX.overview }).first().getAttribute('href');
       log.info(`Base game — ${baseUrl}`);
       // await page.click('a:has-text("Overview")');
       // TODO handle this via function call for base game above since this will never terminate if DRYRUN=1
@@ -962,20 +934,21 @@ try {
       })().catch(() => { });
 
       // click Continue if 'Device not supported. This product is not compatible with your current device.' - avoided by Windows userAgent?
-      page.locator('button').filter({ hasText: RX_CONTINUE }).first().click({ timeout: 10000 }).catch(_ => { });
+      page.locator('button').filter({ hasText: RX.continue }).first().click({ timeout: 10000 }).catch(_ => { });
 
       // click 'Yes, buy now' if 'This edition contains something you already have. Still interested?'
-      page.locator('button').filter({ hasText: RX_YES_BUY_NOW }).first().click({ timeout: 10000 }).catch(_ => { });
+      page.locator('button').filter({ hasText: RX.yesBuyNow }).first().click({ timeout: 10000 }).catch(_ => { });
 
       // Accept End User License Agreement (only needed once). EULA phrasing
       // varies per locale, so match on the regex above rather than a
       // literal English string.
-      page.getByText(RX_EULA).first().waitFor(SIDE_WAIT).then(async () => {
-        log.info('Accepting End User License Agreement');
+      page.getByText(RX.eula).first().waitFor(SIDE_WAIT).then(async () => {
         if (cfg.debug) console.log(page.innerHTML);
         if (cfg.debug) console.log('Please report the HTML above here: https://github.com/vogler/free-games-claimer/issues/371');
         await page.locator('input#agree').check(); // TODO Bundle: got stuck here; likely unrelated to bundle and locator just changed: https://github.com/vogler/free-games-claimer/issues/371
-        await page.locator('button').filter({ hasText: RX_ACCEPT }).first().click();
+        // Logged only now: the title alone can also be a footer link (Russian store).
+        log.info('Accepting End User License Agreement');
+        await page.locator('button').filter({ hasText: RX.accept }).first().click();
       }).catch(_ => { });
 
       // The whole flow from "wait for purchase iframe" through "Thanks for
@@ -993,7 +966,7 @@ try {
         await withCaptchaGrace(page, () => captchaAt, t => page.waitForSelector(CHECKOUT_IFRAME, { timeout: t }));
         iframe = page.frameLocator(CHECKOUT_IFRAME).first();
         // skip game if unavailable in region, https://github.com/vogler/free-games-claimer/issues/46 TODO check games for account's region
-        if (await iframe.locator(':has-text("unavailable in your region"), :has-text("no está disponible en tu región")').count() > 0) {
+        if (await iframe.locator('body').filter({ hasText: RX.checkoutRegionLocked }).count() > 0) {
           log.skip(title, 'unavailable in your region');
           db.data[user][game_id].status = notify_game.status = 'unavailable-in-region';
           notify_game.details = `<a href="${url}">View game</a>`;
@@ -1007,7 +980,7 @@ try {
             notify('epic-games: EG_PARENTALPIN not set. Need to enter Parental Control PIN manually.');
           }
           await iframe.locator('input.payment-pin-code__input').first().pressSequentially(cfg.eg_parentalpin);
-          await iframe.locator('button').filter({ hasText: RX_CONTINUE }).first().click({ delay: 11 });
+          await iframe.locator('button').filter({ hasText: RX.continue }).first().click({ delay: 11 });
         }).catch(_ => { });
 
         if (cfg.debug) await page.pause();
@@ -1030,16 +1003,16 @@ try {
         // flips back or surfaces "Place Order" in some regions/flows.
         // Locale variants added for Steggl's #141 followup — German
         // (Zur Bibliothek hinzufügen / Bestellung abschließen / Jetzt kaufen).
-        // Extend RX_ADD_LIBRARY at the top of this block for other locales.
-        await withCaptchaGrace(page, () => captchaAt, t => iframe.locator('button').filter({ hasText: RX_ADD_LIBRARY }).filter({ hasNot: iframe.locator('.payment-loading--loading') }).first().click({ delay: 11, timeout: t }));
+        // Other locales: addToLibrary in src/locales/epic/.
+        await withCaptchaGrace(page, () => captchaAt, t => iframe.locator('button').filter({ hasText: RX.addToLibrary }).filter({ hasNot: iframe.locator('.payment-loading--loading') }).first().click({ delay: 11, timeout: t }));
 
         // I Agree button is only shown for EU accounts! https://github.com/vogler/free-games-claimer/pull/7#issuecomment-1038964872
-        const btnAgree = iframe.locator('button').filter({ hasText: RX_ACCEPT });
+        const btnAgree = iframe.locator('button').filter({ hasText: RX.accept });
         btnAgree.waitFor(SIDE_WAIT).then(() => btnAgree.first().click({ timeout: 5000 })).catch(_ => { }); // EU: wait for and click 'I Agree'
         // context.setDefaultTimeout(100 * 1000); // give time to solve captcha, iframe goes blank after 60s?
         const captcha = iframe.locator('#h_captcha_challenge_checkout_free_prod iframe');
         captcha.waitFor(SIDE_WAIT).then(onCaptcha).catch(_ => { }); // don't await, since element may not be shown; may time out if not shown
-        iframe.locator('.payment__errors:has-text("Failed to challenge captcha, please try again later.")').waitFor(SIDE_WAIT).then(async () => {
+        iframe.locator('.payment__errors').filter({ hasText: RX.captchaFailed }).waitFor(SIDE_WAIT).then(async () => {
           log.fail('Failed captcha challenge — try again later');
           const panelLink = cfg.public_url ? `${cfg.public_url}/?focus=captcha` : '';
           const body = `epic-games: failed captcha challenge for ${title}${panelLink ? '<br>' + panelLink : ''}<br>Game: ${url}`;
@@ -1203,7 +1176,7 @@ try {
           db.data[user][game_id].status = 'claimed';
           continue;
         }
-        if (btnText === 'requires base game') {
+        if (isBaseGameRequiredText(btnText)) {
           log.fail(`${retry.title} — requires base game — not retried`);
           retry.status = 'failed';
           retry.details = `Retry also failed. Game: ${retry.url}`;
@@ -1228,11 +1201,11 @@ try {
             await new Promise(r => setTimeout(r, 2000));
           }
         })().catch(() => { });
-        page.locator('button').filter({ hasText: RX_CONTINUE }).first().click({ timeout: 10000 }).catch(_ => { });
-        page.locator('button').filter({ hasText: RX_YES_BUY_NOW }).first().click({ timeout: 10000 }).catch(_ => { });
+        page.locator('button').filter({ hasText: RX.continue }).first().click({ timeout: 10000 }).catch(_ => { });
+        page.locator('button').filter({ hasText: RX.yesBuyNow }).first().click({ timeout: 10000 }).catch(_ => { });
         await withCaptchaGrace(page, () => retryCaptchaAt, t => page.waitForSelector(CHECKOUT_IFRAME, { timeout: t }));
         const iframe = page.frameLocator(CHECKOUT_IFRAME).first();
-        const btnAgree = iframe.locator('button').filter({ hasText: RX_ACCEPT });
+        const btnAgree = iframe.locator('button').filter({ hasText: RX.accept });
         btnAgree.waitFor(SIDE_WAIT).then(() => btnAgree.first().click({ timeout: 5000 })).catch(_ => { });
         // Epic relabeled the confirm button from "Place Order" → "Add to
         // library" around 2026-05-28 (reported by @amphoterism on #59) —
@@ -1240,7 +1213,7 @@ try {
         // longer matched. Accept either text so we stay resilient if Epic
         // flips back or surfaces "Place Order" in some regions/flows.
         // Same locale-portable matcher as the main path (#141).
-        await withCaptchaGrace(page, () => retryCaptchaAt, t => iframe.locator('button').filter({ hasText: RX_ADD_LIBRARY }).filter({ hasNot: iframe.locator('.payment-loading--loading') }).first().click({ delay: 11, timeout: t }));
+        await withCaptchaGrace(page, () => retryCaptchaAt, t => iframe.locator('button').filter({ hasText: RX.addToLibrary }).filter({ hasNot: iframe.locator('.payment-loading--loading') }).first().click({ delay: 11, timeout: t }));
         // Same three-signal race as the main claim path above — see the
         // fuller comment there. Modal-text + popup-buttons + CTA-flip,
         // whichever fires first wins.

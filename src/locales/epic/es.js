@@ -1,0 +1,20 @@
+// Spanish (Spain and Latin America). How this works: docs/TRANSLATIONS.md
+export default {
+  loading: ['Cargando'],
+  continue: ['Continuar'],
+  inLibrary: ['En la biblioteca', 'En biblioteca'],
+  requiresBaseGame: ['Se requiere el juego base', 'Requiere el juego base'],
+  overview: ['Resumen', 'General'],
+  regionLocked: ['Este contenido no se encuentra actualmente disponible en tu plataforma o región', 'Este contenido no está disponible actualmente en tu plataforma o región'],
+  yesBuyNow: ['Sí, comprar ahora'],
+  eula: ['Acuerdo de licencia de usuario final', 'Contrato de licencia del usuario final'],
+  accept: ['Aceptar', 'Acepto'],
+  addToLibrary: ['Añadir a la biblioteca', 'Agregar a la biblioteca'],
+  orderSuccess: ['Gracias por tu pedido', 'Es todo tuyo'],
+  continueBrowsing: ['Seguir explorando', 'Continuar explorando'],
+  downloadLauncher: ['Descargar el iniciador'],
+  launcherHeading: ['Último paso', 'Tienes instalado el iniciador de Epic Games'],
+  launcherInstalled: ['Sí, está instalado'],
+  close: ['Cerrar'],
+  checkoutRegionLocked: ['no está disponible en tu región'],
+};

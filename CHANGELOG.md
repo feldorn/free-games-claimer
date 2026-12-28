@@ -6,9 +6,13 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ## What's new in 2.13.16
 
-**Epic Games claims work with a Spanish browser locale.** Epic shows the store and the checkout in the browser's language even on `/en-US` links, so with `LANG=es_ES.UTF-8` the claimer couldn't find the checkout buttons (Add to library, the EU "Right of Withdrawal" accept button, the EULA) and every claim timed out. The checkout text matchers now also know the Spanish (es-ES) labels: *Añadir a la biblioteca*, *Acepto*/*Aceptar*, *Acuerdo de licencia de usuario final*, *Sí, comprar ahora*, *Es todo tuyo*/*¡Gracias por tu pedido!*, *Seguir explorando*, *Descargar el iniciador*, the "Último paso" launcher popup and the region-lock message. They come from the translation tables Epic embeds in its store and checkout pages, not from guesses. Latin American Spanish (es-MX) may word some of them differently and isn't covered yet.
+**Epic Games claims work in more languages, and adding one is now easy.** Epic shows the store and the checkout in the browser's language even on `/en-US` links, so with `LANG=es_ES.UTF-8`, for example, the claimer couldn't find the checkout buttons and every claim timed out. 50P15 added Spanish (#220), using the wording from the translation tables Epic puts in its own pages. We did the same for every other language those pages offer.
 
-Follow-up to #141.
+- **Languages:** English, German, Spanish, French, Italian, Polish, Portuguese (Brazil), Russian, Turkish, Japanese, Korean, Chinese, Arabic and Thai. All are recognised at once; there is nothing to set.
+- **One small file per language** in `src/locales/epic/`, with plain phrases instead of search patterns. [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) explains how to add or fix one, and where to find Epic's exact wording.
+- **Also fixed along the way:** the Get button was never seen as loaded when its label has no "e" or "i" (Polish *Zdobądź*, Japanese, Korean, Chinese and others). "Requires base game" was only recognised in English, Italian *Nella libreria* wasn't recognised as already owned, and the "not available in your region" page was missed in Spanish (Spain) and Italian. Some German after-checkout phrases didn't match what Epic really shows.
+
+The checkout's own wording is confirmed for English, German and Spanish. For the other languages we have the store's wording, which may differ in places. In the EU, the checkout can also ask you to accept the right-of-withdrawal notice, and that button's text is still missing for French, Italian and Polish. If a claim fails in your language, please open an issue with the button's text.
 
 ---
 
