@@ -17,7 +17,7 @@ Services are grouped by what they actually do.
 | Service | Notes |
 |---|---|
 | <img alt="logo prime-gaming" src="https://github.com/user-attachments/assets/7627a108-20c6-4525-a1d8-5d221ee89d6e" width="24" align="middle" /> [Amazon Prime Gaming](https://gaming.amazon.com) | Free games + GOG / MS Store / Xbox keys delivered via Prime. **Prime→Steam auto-redeem** (opt-in, `PG_STEAM_AUTOREDEEM=1`) queues Steam keys for auto-redeem on the same day's Steam run. |
-| <img alt="logo epic-games" src="https://github.com/user-attachments/assets/82e9e9bf-b6ac-4f20-91db-36d2c8429cb6" width="24" align="middle" /> [Epic Games Store](https://www.epicgames.com/store/free-games) | Weekly free-game claim |
+| <img alt="logo epic-games" src="https://github.com/user-attachments/assets/82e9e9bf-b6ac-4f20-91db-36d2c8429cb6" width="24" align="middle" /> [Epic Games Store](https://www.epicgames.com/store/free-games) | Weekly free-game claim. Recognises the store in English and [13 other languages](docs/TRANSLATIONS.md) *(v2.13.16+)*, set with [`LANG`](docs/CONFIGURATION.md#general). |
 | <img alt="logo gog" src="https://github.com/user-attachments/assets/49040b50-ee14-4439-8e3c-e93cafd7c3a5" width="24" align="middle" /> [GOG](https://www.gog.com) | Homepage giveaways + catalog watch for tag-flagged free items. 2FA-enabled accounts can paste `GOG_OTP_BACKUP_CODES` to auto-consume backup codes on prompt. |
 | <img alt="logo steam" src="https://store.steampowered.com/favicon.ico" width="24" align="middle" /> [Steam](https://store.steampowered.com) | Free-to-keep promotions only (not F2P or free weekends). Optional weekly claim of Steam's [Points Shop free item](https://store.steampowered.com/points/shop/c/freeitems) badge/avatar-frame/sticker *(opt-in, off by default)*. |
 | 🎨 [FAB](https://www.fab.com/limited-time-free) | Monthly Limited-Time Free 3D assets on Epic's content marketplace. Reuses your Epic Games session via SSO — no second login. *(opt-in, default off)* |
@@ -173,7 +173,7 @@ Multiple accounts inside a single container is not planned (see #4 and #186).
 - **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** — Environment variables, per-store credentials, notifications, and the two-track scheduler.
 - **[docs/PANEL.md](docs/PANEL.md)** — Walkthrough of every panel tab and the in-app Settings reference.
 - **[docs/THEMES.md](docs/THEMES.md)** — Panel themes: picking, the theme editor, writing CSS themes, token reference.
-- **[docs/TRANSLATIONS.md](docs/TRANSLATIONS.md)** — Languages the Epic checkout is recognised in, and how to add one.
+- **[docs/TRANSLATIONS.md](docs/TRANSLATIONS.md)** — Languages the Epic Games store and checkout are recognised in, and how to fix or add one.
 - **[docs/AUTH.md](docs/AUTH.md)** — Automatic login with 2FA, cookie upload, and the captcha-pause helper.
 - **[docs/NETWORKING.md](docs/NETWORKING.md)** — Reverse-proxy setups (subdomain, split-subdomain, subfolder) with SWAG / NPM examples.
 - **[docs/REFERENCE.md](docs/REFERENCE.md)** — Bot detection posture, data storage layout, HTTP API, and troubleshooting.
