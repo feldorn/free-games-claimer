@@ -169,7 +169,7 @@ const auth = async url => {
     // user-actionable problem is missing creds, surface that directly. #73.
     const email = cfg.ae_email || await prompt({ message: 'Enter email' });
     if (!email) {
-      throw new Error('AliExpress shows the logged-out coin page and no AE_EMAIL is configured. Log in once via the panel (Sessions tab → Login, noVNC), or set AE_EMAIL+AE_PASSWORD for credential login. If you ARE logged in in that browser, the login-detector locators did not match your locale — please report it.');
+      throw new Error('AliExpress shows the logged-out coin page and no AE_EMAIL is configured. AliExpress keeps its own login, separate from the other services: open the Sessions tab, click Login on the AliExpress card and sign in (or set AE_EMAIL+AE_PASSWORD). If Check on that card says logged in but runs still stop here, the login detection is wrong; please open an issue with this part of the log.');
     }
     const emailInput = login.locator('input[label="Email or phone number"]');
     await emailInput.fill(email);

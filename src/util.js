@@ -554,6 +554,12 @@ export const isNetworkErrorMessage = msg => NETWORK_ERROR_RE.test(String(msg || 
 // report-to-GitHub banner (#194-#196). The failure itself is still
 // recorded in the notifications journal (Alerts tab).
 export const isNotifyDeliveryErrorMessage = msg => /^Command failed: apprise\b/.test(String(msg || ''));
+// AliExpress run stopped because nobody is logged in (#212, #225). Fixed by
+// logging in, and the expired-session alert already asks for that.
+export const isLoginNeededErrorMessage = msg => /^AliExpress shows the logged-out coin page\b/.test(String(msg || ''));
+// Errors the user fixes on their side: listed, but never raise the
+// report-to-GitHub banner.
+export const isUserSetupErrorMessage = msg => isNotifyDeliveryErrorMessage(msg) || isLoginNeededErrorMessage(msg);
 
 export const escapeHtml = unsafe => unsafe.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&#039;');
 

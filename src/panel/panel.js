@@ -3,7 +3,7 @@ import net from 'node:net';
 import { spawn, execFile } from 'node:child_process';
 import { watch, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { datetime, notify, jsonDb, normalizeTitle, cleanProfileLocks, readDigestBuffer, markDigestFlushed, stripGpTail, dataDir, rootDir, isNetworkErrorMessage, isNotifyDeliveryErrorMessage } from '#src/util.js';
+import { datetime, notify, jsonDb, normalizeTitle, cleanProfileLocks, readDigestBuffer, markDigestFlushed, stripGpTail, dataDir, rootDir, isNetworkErrorMessage, isUserSetupErrorMessage } from '#src/util.js';
 import { launchContext } from '#src/browser.js';
 import { epicImportMissingSessionReason } from '#src/epic-session.js';
 import { cfg } from '#src/config.js';
@@ -1034,7 +1034,8 @@ function _recordDiagnosticError(script, errorClass, message, stackLines) {
   // listed with the "watching" pill and clear on the service's next success.
   // Failed apprise deliveries get the same treatment (#194-#196): the cause
   // is the user's notification setup, there's nothing to report upstream.
-  const networkClass = isNetworkErrorMessage(message) || isNotifyDeliveryErrorMessage(message);
+  // So does AliExpress not being logged in (#212, #225).
+  const networkClass = isNetworkErrorMessage(message) || isUserSetupErrorMessage(message);
   if (!errors[fp]) {
     errors[fp] = {
       script: script || 'unknown',
@@ -2345,13 +2346,13 @@ function _sweepStaleUndecidedDiagnostics() {
     // Backfill (#199): network / apprise entries recorded before v2.12.38
     // never got transientLikely, so they showed as real errors (banner,
     // no "notify" pill) until they happened again.
-    if (!e.transientLikely && (isNetworkErrorMessage(e.message) || isNotifyDeliveryErrorMessage(e.message))) {
+    if (!e.transientLikely && (isNetworkErrorMessage(e.message) || isUserSetupErrorMessage(e.message))) {
       e.transientLikely = true;
       retagged++;
     }
     // Network-class entries (#158) are swept at any count — recurrence of
     // a DNS blip isn't a signal that something in the code is wrong.
-    if ((e.count || 0) !== 1 && !isNetworkErrorMessage(e.message) && !isNotifyDeliveryErrorMessage(e.message)) continue;
+    if ((e.count || 0) !== 1 && !isNetworkErrorMessage(e.message) && !isUserSetupErrorMessage(e.message)) continue;
     const entrySiteId = e.siteId || _resolveSiteIdFromScript(e.script);
     if (!entrySiteId) continue;
     const successAt = lastRunSuccess && lastRunSuccess[entrySiteId];
@@ -3440,7 +3441,7 @@ async function getState() {
         // Judge by message too: entries stored before v2.12.38 keep
         // transientLikely=false until they recur, so an old failed apprise
         // delivery still raised the banner on 2.12.41 (#199).
-        if (isNetworkErrorMessage(e.message) || isNotifyDeliveryErrorMessage(e.message)) continue;
+        if (isNetworkErrorMessage(e.message) || isUserSetupErrorMessage(e.message)) continue;
         if (!latest || (e.lastSeen || '') > (latest.lastSeen || '')) {
           latest = { fingerprint: fp, ...e };
         }
@@ -6113,7 +6114,10 @@ async function renderDiagnosticsTab() {
       // "watching" pill so users retain visibility. Auto-dismissed when
       // the next successful run of the same service completes.
       const isNotifyFail = String(e.message || '').indexOf('Command failed: apprise') === 0;
-      const transientPill = isNotifyFail && e.transientLikely
+      const isLoginNeeded = String(e.message || '').indexOf('AliExpress shows the logged-out coin page') === 0;
+      const transientPill = isLoginNeeded && e.transientLikely
+        ? ' <span class="diag-transient-pill" title="The run stopped because this service is not logged in. Log in from the Sessions tab. Not reported as a claimer bug.">login</span>'
+        : isNotifyFail && e.transientLikely
         ? ' <span class="diag-transient-pill" title="A notification could not be delivered (apprise exited with an error). This is usually the notification setup: check the Apprise URL, the target service, or your apprise-api server. Not reported as a claimer bug. See the notifications log in the Alerts tab.">notify</span>'
         : e.transientLikely
         ? ' <span class="diag-transient-pill" title="First-time error on a service with prior successful runs — banner suppressed. Will auto-dismiss on next successful run, or promote to real error if it recurs.">watching</span>'
