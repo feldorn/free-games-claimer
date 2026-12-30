@@ -779,6 +779,8 @@ try {
                 log.warn(`${title} — code not found on ${store}`);
               } else { // TODO not logged in? need valid unused code to test.
                 if (cfg.debug) console.debug(`  Redeeming ${r1j.products?.[0]?.title}`);
+                // GOG's own name for the game, for gog.js's library check.
+                if (r1j.products?.[0]?.title) db.data[user][title].gogTitle = r1j.products[0].title;
                 const r2 = page2.waitForResponse(r => r.request().method() == 'POST' && r.url().startsWith('https://redeem.gog.com/'));
                 await page2.click('[type="submit"]');
                 const r2t = await (await r2).text();
@@ -791,11 +793,17 @@ try {
                 } else if (r2j?.reason2?.includes('captcha')) {
                   redeem_action = 'redeem (got captcha)';
                   log.warn(`${title} — captcha on ${store}, redeem manually`);
+                } else if (await page2.locator('h1:has-text("Code redeemed successfully!")').waitFor({ timeout: 10000 }).then(() => true, () => false)) {
+                  // Unfamiliar response body, but the page confirms it.
+                  redeem_action = 'redeemed';
+                  db.data[user][title].status = 'claimed and redeemed';
+                  log.ok(`${title} — claimed and redeemed on ${store}`);
                 } else {
-                  if (cfg.debug) console.debug(`  Response 1: ${r1t}`);
-                  if (cfg.debug) console.debug(`  Response 2: ${r2t}`);
                   redeem_action = 'unknown';
-                  log.warn(`${title} — unknown redeem response on ${store} (please report: issues/5)`);
+                  log.warn(`${title} — unknown redeem response on ${store}; the GOG run checks it against your library`);
+                  // The code is a secret until it's redeemed, keep it out of the log.
+                  log.info(`GOG response: ${r2t.replaceAll(code, '<code>').replace(/\s+/g, ' ').slice(0, 300)}`);
+                  if (cfg.debug) console.debug(`  Response 1: ${r1t}`);
                 }
               }
             } else if (store == 'microsoft store' || store == 'xbox') {

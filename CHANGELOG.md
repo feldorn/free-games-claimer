@@ -4,6 +4,19 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.19
+
+**GOG games from Prime are no longer marked expired when GOG uses a slightly different name.** After Prime hands out a GOG code, the GOG run checks whether the game is in your library, but it only accepted exactly the same title. *Construction Simulator 3* is *Construction Simulator 3 - Pocket Edition* on GOG and *DOOM* is *DOOM (2016)*, so both were marked "likely expired" although the redeem had worked.
+
+- For codes GOG reports as used, the check now accepts a release year or an "... Edition" ending. Sequels still don't count as the same game.
+- The name GOG gives for a code is now saved and used for the check too.
+- Games already marked expired by mistake are corrected the next time a Prime code is waiting to be checked.
+- If GOG answers a redeem in a way the claimer doesn't know, it now looks for the "Code redeemed successfully!" message before giving up, and logs GOG's answer (without the code).
+
+**A signed-out AliExpress no longer asks you to report a bug.** The error ended with "please report it" and raised the report banner on every run, although logging in again is all it needs (#212, #225). The message now gives the login steps, and the error stays listed in the panel with a "login" tag. The usual expired-session alert is unchanged.
+
+---
+
 ## What's new in 2.13.18
 
 **FAB signs itself back in when your Epic login is still good.** FAB drops its own session after a while. Signing in again then shows Epic's "Confirm Your Account" page, where one click on your account is enough, but the claimer only looked for the email form and stayed signed out until you logged in by hand. It now clicks the remembered account, in scheduled runs too. By Spectyy in #223. **Check** on the FAB card in the Sessions tab does the same.

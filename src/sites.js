@@ -161,7 +161,7 @@ export const SITES = [
   {
     id: 'prime-gaming',
     name: 'Prime Gaming',
-    version: '2.1',
+    version: '2.2',
     subtitle: null,
     script: platformScript('prime-gaming'),
     claimOrder: 2,
@@ -384,7 +384,7 @@ export const SITES = [
   {
     id: 'gog',
     name: 'GOG',
-    version: '2.3',
+    version: '2.4',
     subtitle: null,
     script: platformScript('gog'),
     // Runs AFTER Prime Gaming (claimOrder 2) so Prime→GOG cross-store

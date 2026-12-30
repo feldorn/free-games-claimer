@@ -4,6 +4,7 @@ import { spawn, execFile } from 'node:child_process';
 import { watch, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { datetime, notify, jsonDb, normalizeTitle, cleanProfileLocks, readDigestBuffer, markDigestFlushed, stripGpTail, dataDir, rootDir, isNetworkErrorMessage, isUserSetupErrorMessage } from '#src/util.js';
+import { usedCodeInGogLibrary, GOG_USED_NOT_FOUND } from '#src/gog-titles.js';
 import { launchContext } from '#src/browser.js';
 import { epicImportMissingSessionReason } from '#src/epic-session.js';
 import { cfg } from '#src/config.js';
@@ -1443,11 +1444,11 @@ async function runBatchRedeemLoop() {
     } else if (finalOutcome === 'used') {
       // GOG says the code is consumed. Cross-check the library to distinguish
       // truly-redeemed (game in library) from consumed-but-lost (expired).
-      if (libraryTitles.size > 0 && libraryTitles.has(normalizeTitle(title))) {
+      if (usedCodeInGogLibrary(libraryTitles, title, entry.gogTitle || result.productTitle)) {
         entry.status = 'claimed and redeemed (verified via GOG)';
         batchRedeem.stats.used++;
       } else {
-        entry.status = 'claimed, code consumed but not in library (likely expired)';
+        entry.status = GOG_USED_NOT_FOUND;
         batchRedeem.stats.notFound++; // count under "invalid" since it's not redeemable
         console.log(`[${datetime()}] Batch redeem: ${title} — GOG says code_used but title not in library; marking as expired`);
       }

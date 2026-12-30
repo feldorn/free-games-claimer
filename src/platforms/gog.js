@@ -5,6 +5,7 @@ import path from 'node:path';
 import { resolve, jsonDb, datetime, filenamify, prompt, confirm, notify, html_game_list, log, normalizeTitle, awaitUserCaptchaSolve, matchKey, stripGpTail, getDiscoveryUserMarkedKeys, delay, dataDir } from '#src/util.js';
 import { cfg } from '#src/config.js';
 import { siteVersion } from '#src/sites.js';
+import { inGogLibrary, usedCodeInGogLibrary, GOG_USED_NOT_FOUND } from '#src/gog-titles.js';
 import { fetchGamerPowerGiveaways, filterFor as filterGpFor, resolveGamerPowerHref } from '#src/gamerpower.js';
 import { fetchFGFPosts, filterFor as filterFgfFor, cleanTitle as fgfClean } from '#src/freegamefindings.js';
 
@@ -595,9 +596,25 @@ try {
       } while (pageNum <= totalPages && pageNum <= 30);
       log.status('GOG library', `${libraryTitles.size} title(s) loaded`);
 
+      // Entries an earlier run gave up on because GOG lists the game under a
+      // slightly different name. Only re-checked when the library is loaded
+      // anyway.
+      let corrected = 0;
+      for (const games of Object.values(pgDb.data)) {
+        if (!games || typeof games !== 'object') continue;
+        for (const [title, entry] of Object.entries(games)) {
+          if (entry?.status !== GOG_USED_NOT_FOUND) continue;
+          if (!usedCodeInGogLibrary(libraryTitles, title, entry.gogTitle)) continue;
+          entry.status = 'claimed and redeemed (verified via GOG library)';
+          corrected++;
+          log.ok(`${title} — found in GOG library after all, marked redeemed`);
+        }
+      }
+      if (corrected) await pgDb.write();
+
       let reconciled = 0;
       for (const { title, entry } of candidates) {
-        if (libraryTitles.has(normalizeTitle(title))) {
+        if (inGogLibrary(libraryTitles, title, entry.gogTitle)) {
           entry.status = 'claimed and redeemed (verified via GOG library)';
           reconciled++;
           log.ok(`${title} — found in GOG library, marked redeemed`);
@@ -676,7 +693,7 @@ try {
               }
               const reason2 = String(r2j.reason2 || r2j.reason || '').toLowerCase();
               if (reason2.includes('captcha')) return { outcome: 'captcha', phase: 'redeem', productTitle: r1j.products?.[0]?.title || null };
-              return { outcome: 'unknown', raw: r2t };
+              return { outcome: 'unknown', raw: r2t, productTitle: r1j.products?.[0]?.title || null };
             }
             return { outcome: 'unknown', raw: r1t };
           };
@@ -692,22 +709,26 @@ try {
                   res = await attemptOne(entry.code);
                 }
                 probed++;
+                if (res.productTitle && entry.gogTitle !== res.productTitle) {
+                  entry.gogTitle = res.productTitle;
+                  await pgDb.write();
+                }
                 if (res.outcome === 'redeemed') {
                   entry.status = 'claimed and redeemed';
                   delete entry.redeemAttempts;
                   redeemed++;
                   log.ok(`${title} — claimed and redeemed on GOG${res.productTitle ? ` (${res.productTitle})` : ''}`);
                 } else if (res.outcome === 'used') {
-                  if (libraryTitles.has(normalizeTitle(title))) {
+                  if (usedCodeInGogLibrary(libraryTitles, title, entry.gogTitle)) {
                     entry.status = 'claimed and redeemed (verified via GOG)';
                     delete entry.redeemAttempts;
                     used++;
                     log.ok(`${title} — already redeemed on GOG (in library), marked redeemed`);
                   } else {
-                    entry.status = 'claimed, code consumed but not in library (likely expired)';
+                    entry.status = GOG_USED_NOT_FOUND;
                     delete entry.redeemAttempts;
                     notFound++;
-                    log.warn(`${title} — GOG says code_used but title not in library, marked expired`);
+                    log.warn(`${title} — GOG says the code was used, but no game with this name is in your library; marked expired (check your library, GOG may use another name)`);
                   }
                 } else if (res.outcome === 'not-found') {
                   entry.status = 'claimed, code expired or invalid';
