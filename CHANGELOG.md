@@ -4,6 +4,18 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.20
+
+**Epic captchas now leave a trace.** Some Epic claims report a captcha and then finish about two minutes later without anyone solving it, and some users get a captcha on every claim (#226). The log didn't show what Epic had put on screen or why the claim went on. When a captcha is detected, the Epic run now:
+
+- logs what it recognised as a captcha and which page it was on
+- saves a screenshot to `data/screenshots/epic-games/captcha/`, and another one when the captcha goes away
+- logs how long the captcha was on screen, or that it wasn't seen clearing before the claim ended
+
+Claiming works as before. This only records more, so captcha reports can be explained.
+
+---
+
 ## What's new in 2.13.19
 
 **GOG games from Prime are no longer marked expired when GOG uses a slightly different name.** After Prime hands out a GOG code, the GOG run checks whether the game is in your library, but it only accepted exactly the same title. *Construction Simulator 3* is *Construction Simulator 3 - Pocket Edition* on GOG and *DOOM* is *DOOM (2016)*, so both were marked "likely expired" although the redeem had worked.

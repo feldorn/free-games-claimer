@@ -10,6 +10,7 @@ import { siteVersion } from '#src/sites.js';
 import { getMobileGames } from '#src/epic-games-mobile.js';
 import { checkEpicAccountSession, resumeEpicAccountSwitcher } from '#src/epic-session.js';
 import { waitCtaOrRegionLock } from '#src/epic-region.js';
+import { captchaSignal, traceCaptcha } from '#src/epic-captcha.js';
 import { RX, OWNED_TEXTS, isOwnedText, isBaseGameRequiredText } from '#src/locales/epic.js';
 import { isEpicProductUrl } from '#src/epic-url.js';
 import { fetchGamerPowerGiveaways, filterFor as filterGpFor, resolveGamerPowerHref, unhandledPlatforms as gpUnhandled } from '#src/gamerpower.js';
@@ -50,32 +51,8 @@ const CHECKOUT_IFRAME = '#webPurchaseContainer iframe, iframe[src*="/checkout?pu
 // Zero cost when the modal isn't there (all locators short-circuit at
 // count() === 0). No error path — dismiss failure is silent by design;
 // the next goto's domcontentloaded wait will still succeed.
-// Frame-agnostic hCaptcha probe. The legacy check only looked for
-// `#h_captcha_challenge_checkout_free_prod iframe` INSIDE the checkout
-// iframe, but Epic also serves a "One more step / Please complete a
-// security check" hCaptcha wall BEFORE the checkout iframe loads (seen
-// 2026-11-02 on Dark Mystery: no store page, no checkout iframe, just the
-// challenge). waitForSelector(CHECKOUT_IFRAME) then timed out with
-// `iframe` undefined, the captcha check was skipped, and the game logged a
-// plain failure — no solve-now push, no captcha retry. Walk every frame
-// instead: a visible, on-screen hCaptcha challenge frame or the wrapper's
-// "One more step" heading counts. Invisible pre-loaded hCaptcha frames are
-// parked off-screen/hidden, so the bounding-box check filters them out.
-async function isCaptchaShowing(page, iframe) {
-  if (page.isClosed()) return false;
-  try {
-    if (iframe && await iframe.locator('#h_captcha_challenge_checkout_free_prod iframe').count().catch(() => 0) > 0) return true;
-    for (const f of page.frames()) {
-      if (/hcaptcha\.com/i.test(f.url()) && /frame=challenge/i.test(f.url())) {
-        const el = await f.frameElement().catch(() => null);
-        const box = el && await el.isVisible().catch(() => false) ? await el.boundingBox().catch(() => null) : null;
-        if (box && box.width > 50 && box.height > 50 && box.x > -1000 && box.y > -1000) return true;
-      }
-      if (await f.getByText(RX.captchaWall).first().isVisible().catch(() => false)) return true;
-    }
-  } catch { /* probe is best-effort */ }
-  return false;
-}
+const isCaptchaShowing = async (page, iframe) => !!await captchaSignal(page, iframe);
+const captchaShot = id => stage => screenshot('captcha', `${filenamify(id)}_${filenamify(datetime())}_${stage}.png`);
 
 // Once a captcha is on screen, a person has to see the push, open noVNC and
 // solve it — the 60s step timeout ran out before that was realistic, so a
@@ -902,13 +879,15 @@ try {
         continue;
       }
       log.game(title, `claiming (${btnText})`);
-      let captchaDetected = false, captchaAt = null;
+      let captchaDetected = false, captchaAt = null, claimSettled = false, iframe;
       // One handler for every captcha signal (checkout-iframe watcher below
       // + the frame-agnostic poll) so the warn/push fires once per game.
       const onCaptcha = async () => {
         if (captchaDetected) return;
         captchaDetected = true;
         captchaAt = Date.now();
+        // Not awaited: the solve-now push must not wait for a screenshot.
+        traceCaptcha(page, { title, file: captchaShot(game_id), iframe: () => iframe, settled: () => claimSettled, info: log.info });
         log.warn(`Got hCaptcha challenge — solve it in the browser within ${CAPTCHA_WAIT_MIN} min, or get a new IP address`);
         // Include the panel deep-link (?focus=captcha auto-opens the
         // browser view on the active service) so tapping the push
@@ -921,7 +900,6 @@ try {
         const body = `epic-games: got captcha challenge for ${title} — solve within ${CAPTCHA_WAIT_MIN} min${panelLink ? '<br>' + panelLink : ''}<br>Game: ${url}`;
         await notify(body, { priority: cfg.captcha_notify_priority || 'high', kind: 'action' });
       };
-      let claimSettled = false;
       await purchaseBtn.click({ delay: 11 }); // got stuck here without delay (or mouse move), see #75, 1ms was also enough
       // Poll for the pre-checkout "One more step" wall, which never shows up
       // inside the checkout iframe (see isCaptchaShowing). Stops once this
@@ -958,7 +936,6 @@ try {
       // waitForSelector below used to bubble up and kill the whole run.
       // iframe is declared in the outer scope so the catch can still poll
       // captcha state without re-entering the iframe locator.
-      let iframe;
       try {
         // it then creates an iframe for the purchase
         // Captcha grace (withCaptchaGrace): the pre-checkout "One more step"
@@ -1193,6 +1170,7 @@ try {
             if (await isCaptchaShowing(page)) {
               retryCaptcha = true;
               retryCaptchaAt = Date.now();
+              traceCaptcha(page, { title: retry.title, file: captchaShot(`${retry.url.split('/').pop()}_retry`), settled: () => retrySettled, info: log.info });
               log.warn(`Got hCaptcha challenge on retry of ${retry.title} — solve it in the browser within ${CAPTCHA_WAIT_MIN} min`);
               const panelLink = cfg.public_url ? `${cfg.public_url}/?focus=captcha` : '';
               await notify(`epic-games: got captcha challenge on retry for ${retry.title} — solve within ${CAPTCHA_WAIT_MIN} min${panelLink ? '<br>' + panelLink : ''}<br>Game: ${retry.url}`, { priority: cfg.captcha_notify_priority || 'high', kind: 'action' }).catch(() => { });
