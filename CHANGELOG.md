@@ -4,6 +4,14 @@ Release notes for [Feldorn's Free Games Claimer](README.md). Most recent at the 
 
 ---
 
+## What's new in 2.13.21
+
+**Fewer store pages opened per run.** To find the store link of a GamerPower giveaway, the claimer opens it in a short-lived browser tab, which lands on the real store page. It did this again on every run for every listed giveaway, including games you already own, and then opened the Epic pages a second time to check them. Store links are now remembered for a week in `data/gamerpower-links.json`, so only new giveaways open a tab. This applies to Epic, Steam and GOG. Noticed by atulrnt in #226.
+
+This means less traffic to Epic, but it isn't a fix for captchas: they also appeared in a run where none of these tabs were opened.
+
+---
+
 ## What's new in 2.13.20
 
 **Epic captchas now leave a trace.** Some Epic claims report a captcha and then finish about two minutes later without anyone solving it, and some users get a captcha on every claim (#226). The log didn't show what Epic had put on screen or why the claim went on. When a captcha is detected, the Epic run now:

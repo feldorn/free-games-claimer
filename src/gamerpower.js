@@ -17,6 +17,7 @@
 // resolveGamerPowerHref().
 
 import { urlHasAnyAllowedHost } from './url-security.js';
+import { getLink, saveLink } from './gamerpower-links.js';
 
 const API_URL = 'https://www.gamerpower.com/api/giveaways?type=game';
 
@@ -163,9 +164,15 @@ export function unhandledPlatforms(entries) {
 // strict hostname match (see `src/url-security.js`), not substring —
 // a malicious giveaway page can't lure the collector to
 // `https://evil.tld/store.epicgames.com` or similar lookalikes.
-export async function resolveGamerPowerHref(context, openUrl, collector, { timeoutMs = 30000 } = {}) {
+export async function resolveGamerPowerHref(context, openUrl, collector, { timeoutMs = 30000, linksFile = undefined } = {}) {
   const domains = COLLECTOR_DOMAINS[collector];
   if (!domains || !domains.length) return null;
+  const known = getLink(openUrl, collector, { file: linksFile });
+  if (known && urlHasAnyAllowedHost(known, domains, { allowSubdomains: true })) return known;
+  const remember = url => {
+    saveLink(openUrl, collector, url, { file: linksFile });
+    return url;
+  };
   let tab = null;
   try {
     tab = await context.newPage();
@@ -178,7 +185,7 @@ export async function resolveGamerPowerHref(context, openUrl, collector, { timeo
     while (Date.now() < deadline) {
       // (a) we navigated to a store domain directly
       const curUrl = tab.url();
-      if (urlHasAnyAllowedHost(curUrl, domains, { allowSubdomains: true })) return curUrl;
+      if (urlHasAnyAllowedHost(curUrl, domains, { allowSubdomains: true })) return remember(curUrl);
       // (b) anchor on the rendered page points at the store domain. Resolve
       // relative hrefs against the page's base URL before the host check so
       // on-page relative anchors don't accidentally pass (they'd stay inside
@@ -193,7 +200,7 @@ export async function resolveGamerPowerHref(context, openUrl, collector, { timeo
         }).filter(Boolean);
       }).catch(() => []);
       const matched = (href || []).find(h => urlHasAnyAllowedHost(h, domains, { allowSubdomains: true }));
-      if (matched) return matched;
+      if (matched) return remember(matched);
       await tab.waitForTimeout(1000);
     }
     return null;
